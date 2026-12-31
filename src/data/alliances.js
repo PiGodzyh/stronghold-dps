@@ -22,37 +22,37 @@
 
   const alliances = [
     {
-      id: "yan", name: "炎", group: "核心", activeCount: 3,
+      id: "yan", name: "炎", group: "核心", activeCount: 3, acquire: "transfer",
       conditions: [LAYERS, { ...SIX, label: "6 炎（元素损伤）" }],
       description: "攻击力 +(23+0.9×层数)%；6 炎：攻击造成攻击力 20% 随机元素损伤（不直接扣血）。"
     },
     {
-      id: "sargon", name: "萨尔贡", group: "核心", activeCount: 3,
+      id: "sargon", name: "萨尔贡", group: "核心", activeCount: 3, acquire: "transfer",
       conditions: [LAYERS, { ...SIX, label: "6 萨尔贡（流沙）" }],
       description: "开启技能时萨尔贡攻速 +12（至多 +300），持续 (5+0.22×层数) 秒；6 萨尔贡：流沙每 5 秒 (5000+25×层数) 法伤，技能期间每秒 (1200+8×层数) 法伤。"
     },
     {
-      id: "victoria", name: "维多利亚", group: "核心", activeCount: 3,
+      id: "victoria", name: "维多利亚", group: "核心", activeCount: 3, acquire: "transfer",
       conditions: [LAYERS, { ...SIX, label: "6 维多利亚（每件装备攻击力 +40% / 进阶 +80%）" }],
       description: "携带装备的维多利亚干员伤害提升至 (125+0.8×层数)%；6 维多利亚：每携带 1 件装备攻击力 +40%，进阶装备 +80%。"
     },
     {
-      id: "kjerag", name: "谢拉格", group: "核心", activeCount: 3,
+      id: "kjerag", name: "谢拉格", group: "核心", activeCount: 3, acquire: "transfer",
       conditions: [LAYERS],
       description: "伤害提升至 125%；目标寒冷/冻结时提升至 (135+1×层数)%。"
     },
     {
-      id: "egir", name: "阿戈尔", group: "核心", activeCount: 3,
+      id: "egir", name: "阿戈尔", group: "核心", activeCount: 3, acquire: "transfer",
       conditions: [LAYERS, { id: "devouredAttack", label: "吞噬获得的基础攻击力之和", type: "number", min: 0, max: 99999, default: 0 }],
       description: "吞噬获得被吞噬者的基础攻击力，进入「附加攻击力」（最终加算）乘区。"
     },
     {
-      id: "siracusa", name: "叙拉古", group: "核心", activeCount: 3,
+      id: "siracusa", name: "叙拉古", group: "核心", activeCount: 3, acquire: "transfer",
       conditions: [LAYERS, { ...SIX, label: "6 叙拉古（真伤概率）" }],
       description: "部署后攻速 +(25+0.8×层数)，持续 (32+0.4×层数) 秒；6 叙拉古：3% 概率造成 (5000+50×层数) 真实伤害（伪随机保底，期望按 1/360.5 计）。"
     },
     {
-      id: "kazimierz", name: "卡西米尔", group: "核心", activeCount: 3,
+      id: "kazimierz", name: "卡西米尔", group: "核心", activeCount: 3, acquire: "transfer",
       conditions: [
         LAYERS,
         { id: "deployed", label: "本场已部署干员次数", type: "number", min: 0, max: 99, default: 0 },
@@ -62,42 +62,42 @@
       description: "每次部署攻击力 +20%（上限 +(50+1×层数)%）；6 卡西米尔：开启技能或部署后 30 秒内攻击附带 55% 攻击力真伤。"
     },
     {
-      id: "ursus", name: "乌萨斯", group: "核心", activeCount: 3,
+      id: "ursus", name: "乌萨斯", group: "核心", activeCount: 3, acquire: "transfer",
       conditions: [LAYERS, { ...SIX, label: "6 乌萨斯（阻挡法伤）" }],
       description: "攻击力 +(35+0.75×层数)%；6 乌萨斯阻挡时敌人每秒受到 (50+0.25×层数)% 攻击力法伤。"
     },
     {
-      id: "iberia", name: "伊比利亚", group: "核心", activeCount: 3,
+      id: "iberia", name: "伊比利亚", group: "核心", activeCount: 3, acquire: "transfer",
       conditions: [LAYERS, { ...SIX, label: "6 伊比利亚（双倍 DoT / 弹射）" }],
       description: "每次造成伤害附加每秒 (11+0.06×层数)% 攻击力持续法伤（至多 10 层）；6 伊比利亚：DoT 2 倍，每次伤害 20% 概率弹射 300% 法伤。"
     },
     {
-      id: "lethania", name: "莱塔尼亚", group: "核心", activeCount: 3,
+      id: "lethania", name: "莱塔尼亚", group: "核心", activeCount: 3, acquire: "transfer",
       conditions: [LAYERS, { ...SIX, label: "6 莱塔尼亚（乐部攻速）" }],
       description: "攻击力 +(30+1×层数)%（含召唤物）；6 莱塔尼亚且场上有乐部时攻速 +20。"
     },
     {
-      id: "preci", name: "精准", group: "附加", activeCount: 2,
-      conditions: [LAYERS, { id: "three", label: "3 名不同精准（无视 30% 防/抗）", type: "checkbox", default: false }],
-      description: "攻击力 +(10+1.2×层数)%；3 名不同精准：精准和所有远程干员无视 30% 防御与法抗。"
+      id: "preci", name: "精准", group: "附加", activeCount: 2, acquire: "transfer",
+      conditions: [LAYERS],
+      description: "攻击力 +(10+1.2×层数)%；3 名不同精准：精准和所有远程干员无视 30% 防御与法抗（见「特殊效果 · 三精准（对高台）」）。"
     },
     {
-      id: "skillful", name: "灵巧", group: "附加", activeCount: 2,
+      id: "skillful", name: "灵巧", group: "附加", activeCount: 2, acquire: "free",
       conditions: [LAYERS],
       description: "灵巧干员及周围 4 格攻速 +(10+1×层数)。"
     },
     {
-      id: "raid", name: "突袭", group: "附加", activeCount: 2,
+      id: "raid", name: "突袭", group: "附加", activeCount: 2, acquire: "transfer",
       conditions: [LAYERS],
       description: "特殊再部署期间攻击力 +(25+1×层数)%；达到 50 层：所有干员攻速 +50。"
     },
     {
-      id: "sunt", name: "绝技", group: "附加", activeCount: 2,
+      id: "sunt", name: "绝技", group: "附加", activeCount: 2, acquire: "free",
       conditions: [],
       description: "在场 2 名精锐时，精锐干员攻击力 +30%。"
     },
     {
-      id: "arcane", name: "奥术", group: "附加", activeCount: 2,
+      id: "arcane", name: "奥术", group: "附加", activeCount: 2, acquire: "transfer",
       conditions: [
         LAYERS,
         { id: "three", label: "3 名不同奥术（法抗降低）", type: "checkbox", default: false },
@@ -113,6 +113,11 @@
       id: "threeSteadFragile",
       name: "三坚守40%脆弱",
       description: "在场 3 名不同【坚守】干员：坚守干员受到伤害时，伤害来源获得持续 5 秒的 40% 脆弱（受到的伤害 +40%）。"
+    },
+    {
+      id: "threePreci",
+      name: "三精准（对高台）",
+      description: "在场 3 名不同【精准】干员：所有远程干员与【精准】干员攻击无视 30% 防御力与法术抗性（高台干员无需转职为精准）。"
     }
   ];
 
@@ -210,8 +215,9 @@
     { id: "lethania_six_speed", owner: "lethania", zone: "attackSpeed", source: "莱塔尼亚 6 人·乐部", when: "six", value: "20" },
     // 精准
     { id: "preci_attack", owner: "preci", zone: "attackPercent", source: "精准", value: "10 + 1.2 * layers" },
+    // 三精准（对高台）：独立于精准盟约，远程/精准干员都可（玩家自行判断是否勾选）
     {
-      id: "preci_three_pen", owner: "preci", zone: "percentPenetration", when: "three && (isRanged || ranged)",
+      id: "threePreci_pen", owner: "threePreci", zone: "percentPenetration",
       targets: ["physical", "arts"], value: "30"
     },
     // 灵巧

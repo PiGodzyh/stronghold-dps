@@ -297,3 +297,27 @@ test("局外练度四档只按攻击力列缩放基础攻击力", () => {
   assert.ok(Math.abs(build("max").baseAttack - 668 * 1.10) < 1e-9);
   assert.match(build("e1").assumptions.join("\n"), /二档/);
 });
+
+test("operator trait flags isCooperate / isSolo in operator config drive preset effects", () => {
+  const op = operators.OPERATORS.degenbrecher;
+  assert.equal(op.isCooperate, false);
+  assert.equal(op.isSolo, false);
+  const base = operators.buildPreset("degenbrecher", {
+    presetStatus: "elite", skill: 3, skillLevel: 7, module: "Y", moduleLevel: 3, potential: 1
+  });
+  assert.equal(base.stateModifiers.skill.damageMultipliers.length, 0);
+  op.isCooperate = true;
+  op.isSolo = true;
+  try {
+    const boosted = operators.buildPreset("degenbrecher", {
+      presetStatus: "elite", skill: 3, skillLevel: 7, module: "Y", moduleLevel: 3, potential: 1
+    });
+    assert.equal(boosted.stateModifiers.normal.damageMultipliers.some((item) => item.source === "协防干员" && item.value === 1.4), true);
+    assert.equal(boosted.stateModifiers.skill.damageMultipliers.some((item) => item.source === "协防干员"), true);
+    assert.equal(boosted.stateModifiers.skill.attackPercent, base.stateModifiers.skill.attackPercent + 60);
+    assert.equal(boosted.assumptions.includes("模组 Y：攻击无视 70 点防御，攻击力 +8%"), true);
+  } finally {
+    op.isCooperate = false;
+    op.isSolo = false;
+  }
+});

@@ -116,7 +116,9 @@
       module: merged.module,
       moduleLevel,
       moduleYAttackPercent,
-      selfOwnedPercent: stats.selfOwnedPercent
+      selfOwnedPercent: stats.selfOwnedPercent,
+      isCooperate: Boolean(op.isCooperate),
+      isSolo: Boolean(op.isSolo)
     });
     const normalScale = Number((opEffects.modifiers.attackScale.normal * 100).toFixed(6));
     const skillScale = Number((opEffects.modifiers.attackScale.skill * 100).toFixed(6));
@@ -124,6 +126,7 @@
     const fixedPenPhysical = opEffects.modifiers.fixedPenetration.physical;
     const penPercent = opEffects.modifiers.percentPenetration.physical;
     const skillDamageMultipliers = opEffects.modifiers.skillDamageMultipliers;
+    const traitDamageMultipliers = opEffects.modifiers.damageMultipliers;
     const defIgnore = talents.talent2Pen;
     const expectedNormalScale = normalScale;
     const guaranteedScale = skillScale;
@@ -156,17 +159,18 @@
       percentPenetration: { physical: penPercent },
       damageMultipliers: []
     };
-    const normalModifiers = { ...baseModifier, damageMultipliers: [] };
+    const copyMultipliers = (items) => (items || []).map((item) => ({ ...item }));
+    const normalModifiers = { ...baseModifier, damageMultipliers: copyMultipliers(traitDamageMultipliers) };
     const skillModifiers = {
       ...baseModifier,
-      damageMultipliers: skillDamageMultipliers.map((item) => ({ ...item }))
+      damageMultipliers: [...copyMultipliers(traitDamageMultipliers), ...copyMultipliers(skillDamageMultipliers)]
     };
 
     const assumptions = [...op.notes];
     assumptions.push(`天赋“天生的武者”：攻击力提升至 ${talents.talent1Scale}%（${guaranteed ? "技能期间 100% 触发" : "10% 概率，按期望计"}）`);
     assumptions.push(`天赋“活着的传奇”：无视 ${defIgnore}% 防御（${trembleApplies ? "目标处于战栗" : "目标未战栗，仅按触发天赋当次的 10% 概率期望计"}）`);
     if (merged.module === "X" && moduleLevel > 0) assumptions.push("模组 X：技能造成的伤害 ×1.10");
-    if (merged.module === "Y" && moduleLevel > 0) assumptions.push("模组 Y：攻击无视 70 点防御" + (attackPercent ? `，攻击力 +${attackPercent}%` : ""));
+    if (merged.module === "Y" && moduleLevel > 0) assumptions.push("模组 Y：攻击无视 70 点防御" + (moduleYAttackPercent ? `，攻击力 +${moduleYAttackPercent}%` : ""));
     if (stats.selfOwnedPercent) assumptions.push(`局外练度档位：${stats.selfOwnedLabel} → 基础攻击力 ×${(1 + stats.selfOwnedPercent / 100).toFixed(2)}`);
     if (skill.id === 2) assumptions.push(`S2 目标${targetBlocked ? "被阻挡（3 次斩击）" : "未被阻挡（2 次斩击）"}`);
     if (skill.id === 3) assumptions.push("S3 技能时长按 5 秒估算（PRTS 备注：每 0.3 秒 1 次伤害，共 10 次，随后收尾）");
@@ -216,7 +220,6 @@
     OPERATORS,
     SKILL_LEVEL_LABELS,
     effects: operatorEffects,
-    traits: operatorData.traits || [],
     list: () => Object.values(OPERATORS),
     get: (id) => OPERATORS[id] || null,
     baseStats,

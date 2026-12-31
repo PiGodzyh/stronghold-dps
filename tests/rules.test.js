@@ -133,22 +133,21 @@ test("raid applies its effect by default", () => {
   assert.equal(raid.modifiers.attackPercent, 35);
 });
 
-test("operator traits cooperate and solo apply from operator config", () => {
-  const none = getActiveEffects({});
-  assert.equal(none.modifiers.damageMultipliers.length, 0);
-  assert.equal(none.modifiers.attackPercent, 0);
-  const cooperate = getActiveEffects({ operatorTraits: ["cooperate"] });
-  assert.equal(cooperate.modifiers.damageMultipliers[0].value, 1.4);
-  const solo = getActiveEffects({ operatorTraits: ["solo"] });
-  assert.equal(solo.modifiers.attackPercent, 60);
-});
-
 test("three-stead 40% fragile is a standalone team effect", () => {
   const base = getActiveEffects({});
   assert.equal(base.modifiers.damageMultipliers.length, 0);
   const fragile = getActiveEffects({ teamEffects: ["threeSteadFragile"] });
   assert.equal(fragile.modifiers.damageMultipliers[0].value, 1.4);
   assert.match(fragile.modifiers.damageMultipliers[0].source, /脆弱/);
+});
+
+test("three-preci 30% penetration is a standalone team effect for ranged operators", () => {
+  const base = getActiveEffects({});
+  assert.equal(base.modifiers.percentPenetration.physical, 0);
+  assert.equal(base.modifiers.percentPenetration.arts, 0);
+  const preci = getActiveEffects({ teamEffects: ["threePreci"] });
+  assert.equal(preci.modifiers.percentPenetration.physical, 30);
+  assert.equal(preci.modifiers.percentPenetration.arts, 30);
 });
 
 test("victoria, sargon, siracusa, ursus and lethania condition effects apply without extra checkboxes", () => {

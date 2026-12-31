@@ -22,7 +22,8 @@ test("boss defense, resistance and hp are read-only summary values", () => {
   assert.ok(ui.includes("元素抗性"));
 });
 
-test("operator traits and team effects are exposed as checkboxes", () => {
-  assert.ok(ui.includes('data-optrait='));
+test("alliance storage locks native bonds and exposes team effect checkboxes", () => {
+  assert.equal(ui.includes('data-optrait='), false);
   assert.ok(ui.includes('data-teameffect='));
+  assert.ok(ui.includes('selection.toggle'));
 });

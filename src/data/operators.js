@@ -12,8 +12,11 @@
       english: "Degenbrecher",
       className: "近卫 · 剑豪",
       tier: "Ⅵ阶",
-      bonds: ["卡西米尔", "谢拉格", "莱塔尼亚"],
+      bonds: ["kazimierz", "kjerag", "lethania"],
+      transferSlots: 1,
       trait: "普通攻击连续造成两次伤害",
+      isCooperate: false,
+      isSolo: false,
       source: "https://prts.wiki/w/锏",
       phases: [
         { maxLevel: 50, min: 255, max: 376 },
@@ -89,30 +92,17 @@
     }
   };
 
-  // 干员自身属性（无法通过转职球获得），在干员配置里单独勾选
-  const traits = [
-    {
-      id: "cooperate",
-      name: "协防干员（精锐 140%）",
-      description: "协防干员伤害提升至 120%，精锐 140%（独立乘区，不在攻击力加算组）。"
-    },
-    {
-      id: "solo",
-      name: "独行（攻击力 +60%）",
-      description: "独行干员攻击力和生命值 +60%。"
-    }
-  ];
-
-  const traitEffects = [
-    {
-      id: "cooperate_mult", owner: "cooperate", zone: "damageMultiplier", source: "协防干员", value: "1.4",
-      assumption: "协防干员：按精锐 140% 计（独立乘区）"
-    },
-    { id: "solo_attack", owner: "solo", zone: "attackPercent", source: "独行", value: "60" }
-  ];
-
   // 一行 = 一个“来源 → 乘区”的效果分配；公式为字符串表达式（见 src/data/expr.js）。
   const effects = [
+    // 干员自身属性（isCooperate / isSolo 在干员配置里定死，见上方 operators 表）
+    {
+      id: "degen_is_cooperate", owner: "degenbrecher", zone: "damageMultiplier", when: "isCooperate",
+      source: "协防干员", value: "1.4", assumption: "协防干员：按精锐 140% 计（独立乘区）"
+    },
+    {
+      id: "degen_is_solo", owner: "degenbrecher", zone: "attackPercent", when: "isSolo",
+      source: "独行", value: "60"
+    },
     // 第一天赋「天生的武者」：攻击力提升至 talent1Scale% → 攻击力倍率（affectedScale）
     {
       id: "degen_talent1_normal", owner: "degenbrecher", zone: "attackScale", state: "normal",
@@ -153,5 +143,5 @@
     }
   ];
 
-  return { operators, traits, traitEffects, effects };
+  return { operators, effects };
 });

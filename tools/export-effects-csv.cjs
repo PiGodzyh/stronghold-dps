@@ -18,7 +18,6 @@ for (const item of allianceData.alliances) ownerMeta.set(item.id, { kind: "allia
 for (const item of allianceData.teamEffects || []) ownerMeta.set(item.id, { kind: "teamEffect", name: item.name });
 for (const item of equipmentData.equipment) ownerMeta.set(item.id, { kind: "equipment", name: item.name });
 for (const item of Object.values(operatorData.operators)) ownerMeta.set(item.id, { kind: "operator", name: item.name });
-for (const item of operatorData.traits || []) ownerMeta.set(item.id, { kind: "operatorTrait", name: item.name });
 
 const zoneLabel = new Map(zones.ZONES.map((item) => [item.key, item.label]));
 
@@ -28,7 +27,7 @@ function escapeCell(value) {
   return /[",\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
-const rows = [...allianceData.effects, ...equipmentData.effects, ...operatorData.effects, ...operatorData.traitEffects].map((row) => {
+const rows = [...allianceData.effects, ...equipmentData.effects, ...operatorData.effects].map((row) => {
   const meta = ownerMeta.get(row.owner) || { kind: "", name: row.owner };
   const value = row.value !== undefined ? row.value : "";
   return {

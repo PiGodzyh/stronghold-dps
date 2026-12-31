@@ -222,6 +222,15 @@ select:focus {
   background: rgba(26, 169, 219, 0.14);
 }
 
+.alliance-chip.is-native {
+  cursor: default;
+  border-style: dashed;
+}
+
+.alliance-chip.is-native input {
+  cursor: default;
+}
+
 .alliance-chip input {
   width: auto;
   margin: 0;

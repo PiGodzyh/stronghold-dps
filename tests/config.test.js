@@ -8,15 +8,14 @@ const operatorData = require("../src/data/operators.js");
 const rules = require("../src/rules.js");
 const operators = require("../src/operators.js");
 
-const allRows = [...allianceData.effects, ...equipmentData.effects, ...operatorData.effects, ...operatorData.traitEffects];
+const allRows = [...allianceData.effects, ...equipmentData.effects, ...operatorData.effects];
 
 test("every effect row declares a known zone and an existing owner", () => {
   const owners = new Set([
     ...allianceData.alliances.map((item) => item.id),
     ...allianceData.teamEffects.map((item) => item.id),
     ...equipmentData.equipment.map((item) => item.id),
-    ...Object.keys(operatorData.operators),
-    ...operatorData.traits.map((item) => item.id)
+    ...Object.keys(operatorData.operators)
   ]);
   const ids = new Set();
   for (const row of allRows) {
@@ -55,8 +54,9 @@ test("zone assignments match the agreed multiplier allocation", () => {
     dualArm_weakpoint: "weakpoint",
     kazimierzFlag_mult: "damageMultiplier",
     threeSteadFragile_mult: "damageMultiplier",
-    cooperate_mult: "damageMultiplier",
-    solo_attack: "attackPercent",
+    threePreci_pen: "percentPenetration",
+    degen_is_cooperate: "damageMultiplier",
+    degen_is_solo: "attackPercent",
     degen_talent1_normal: "attackScale",
     degen_talent2_pen: "percentPenetration",
     degen_module_x: "skillDamageMultiplier",
@@ -80,6 +80,19 @@ test("expression evaluator handles priorities, ternary, functions and comparison
 test("config tables drive the public rules and operator API", () => {
   assert.equal(rules.alliances, allianceData.alliances);
   assert.equal(rules.equipment, equipmentData.equipment);
-  assert.equal(rules.effects.length, allianceData.effects.length + equipmentData.effects.length + operatorData.traitEffects.length);
+  assert.equal(rules.effects.length, allianceData.effects.length + equipmentData.effects.length);
   assert.equal(operators.OPERATORS.degenbrecher, operatorData.operators.degenbrecher);
+});
+
+test("alliances declare acquire type and operators declare native bonds and transfer slots", () => {
+  const ids = new Set(allianceData.alliances.map((item) => item.id));
+  for (const alliance of allianceData.alliances) {
+    assert.ok(["transfer", "free"].includes(alliance.acquire), `${alliance.id} acquire`);
+  }
+  assert.equal(allianceData.alliances.find((item) => item.id === "skillful").acquire, "free");
+  assert.equal(allianceData.alliances.find((item) => item.id === "sunt").acquire, "free");
+  const degen = operatorData.operators.degenbrecher;
+  assert.deepEqual(degen.bonds, ["kazimierz", "kjerag", "lethania"]);
+  assert.equal(degen.transferSlots, 1);
+  for (const id of degen.bonds) assert.ok(ids.has(id), `unknown native bond ${id}`);
 });

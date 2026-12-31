@@ -2,6 +2,7 @@
   const calculator = root.GarrisonCalculator;
   const rules = root.GarrisonRules;
   const operators = root.GarrisonOperators;
+  const selection = root.GarrisonSelection;
   const bosses = root.GarrisonBosses;
   const app = document.getElementById("app");
   const numberFormat = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 });
@@ -100,8 +101,7 @@
       elementalPercentPen: 0,
       finalDamagePercent: 0
     },
-    alliances: ["kazimierz", "kjerag", "lethania"],
-    operatorTraits: {},
+    alliances: [],
     teamEffects: {},
     conditions: {},
     equipment: [{ id: "none", tier: "base" }, { id: "none", tier: "base" }],
@@ -119,8 +119,12 @@
     });
   }
 
+  function currentOperatorConfig() {
+    return operators.get(state.operatorId) || selection.DEFAULT_OPERATOR;
+  }
+
+  state.alliances = [...(currentOperatorConfig().bonds || [])];
   state.alliances.forEach(ensureConditions);
-  for (const item of operators.traits || []) state.operatorTraits[item.id] = false;
   for (const item of rules.teamEffects || []) state.teamEffects[item.id] = false;
 
   const defaultBoss = bosses.get(state.bossId);
@@ -196,19 +200,6 @@
     return Object.entries(DAMAGE_TYPE_LABELS).map(([value, label]) => ({ value, label: `${label}伤害` }));
   }
 
-  function operatorTraitChecksHtml() {
-    const traits = operators.traits || [];
-    if (!traits.length) return "";
-    return `
-      <div class="check-grid" style="margin-top: 10px">
-        ${traits.map((trait) => `
-          <label class="check-row">
-            <input type="checkbox" data-optrait="${esc(trait.id)}"${state.operatorTraits[trait.id] ? " checked" : ""}>
-            <span class="check-copy"><strong>${esc(trait.name)}</strong><small>${esc(trait.description)}</small></span>
-          </label>`).join("")}
-      </div>`;
-  }
-
   function operatorFieldsHtml() {
     if (state.operatorId === "custom") {
       const c = state.custom;
@@ -231,8 +222,7 @@
           ${selectHtml("普攻伤害类型", 'data-custom="normalDamageType"', damageTypeOptions(), c.normalDamageType)}
           ${selectHtml("技能伤害类型", 'data-custom="skillDamageType"', damageTypeOptions(), c.skillDamageType)}
         </div>
-        <p class="footer-note">自定义干员走同一套乘区：技能加攻加入攻击力加算组，技能倍率在减防/减抗前生效；盟约与装备自动叠加。</p>
-        ${operatorTraitChecksHtml()}`;
+        <p class="footer-note">自定义干员走同一套乘区：技能加攻加入攻击力加算组，技能倍率在减防/减抗前生效；盟约与装备自动叠加。</p>`;
     }
 
     const op = operators.get(state.operatorId);
@@ -265,7 +255,6 @@
         ${selectHtml("局外练度档位", 'data-op="selfOwned"', op.selfOwned.map((item) => ({ value: item.value, label: item.label })), state.selfOwned, true)}
       </div>
       <p class="footer-note">当前模拟固定养成：${esc(fixedBuild)}（由预设状态决定，不可编辑）；信赖固定 0%。局外练度按实际养成状态选择档位：一档精英0 Lv.1、二档精英1 Lv.1、三档精英2 Lv.1、四档精英2 Lv.60；本计算器只用攻击力一列（0% / +5% / +10% / +10%）。</p>
-      ${operatorTraitChecksHtml()}
       <div class="check-grid" style="margin-top: 10px">
         <label class="check-row">
           <input type="checkbox" data-op="targetBlocked"${state.targetBlocked ? " checked" : ""}>
@@ -295,14 +284,24 @@
   }
 
   function allianceListHtml() {
+    const operator = currentOperatorConfig();
+    const limit = selection.transferSlots(operator);
+    const transfers = selection.transferSelected(state.alliances, operator);
     const group = (name) => rules.alliances
       .filter((item) => item.group === name)
-      .map((item) => `
-        <label class="alliance-chip${state.alliances.includes(item.id) ? " is-active" : ""}" title="${esc(item.description)}">
-          <input type="checkbox" data-alliance="${item.id}"${state.alliances.includes(item.id) ? " checked" : ""}>
+      .map((item) => {
+        const native = selection.isNative(item.id, operator);
+        const active = native || state.alliances.includes(item.id);
+        const free = selection.isFree(item.id);
+        const tag = native ? `${item.activeCount}人 · 自带` : free ? `${item.activeCount}人 · 免转职` : `${item.activeCount}人`;
+        const title = native ? `${item.description}（干员自带盟约，不可取消）` : item.description;
+        return `
+        <label class="alliance-chip${active ? " is-active" : ""}${native ? " is-native" : ""}" title="${esc(title)}">
+          <input type="checkbox" data-alliance="${item.id}"${active ? " checked" : ""}${native ? " disabled" : ""}>
           <span>${esc(item.name)}</span>
-          <small>${item.activeCount}人</small>
-        </label>`).join("");
+          <small>${esc(tag)}</small>
+        </label>`;
+      }).join("");
     const coreCount = rules.alliances.filter((item) => item.group === "核心").length;
     const extraCount = rules.alliances.filter((item) => item.group === "附加").length;
     return `
@@ -310,6 +309,7 @@
       <div class="alliance-grid">${group("核心")}</div>
       <div class="alliance-group-title">附加盟约 · ${extraCount}</div>
       <div class="alliance-grid">${group("附加")}</div>
+      <p class="footer-note">自带盟约已锁定，不可取消；转职盟约已选 ${transfers.length} / ${limit} 个（标「免转职」的盟约不占名额，可随意勾选）。</p>
       ${teamEffectsHtml()}`;
   }
 
@@ -437,7 +437,7 @@
               <p class="section-kicker">04 / ALLIANCES</p>
               <h2>盟约</h2>
               <div id="alliance-list">${allianceListHtml()}</div>
-              <p class="footer-note">预设干员默认勾选自身盟约（锏：卡西米尔 / 谢拉格 / 莱塔尼亚）。其他盟约仅在想模拟“变形同构体”或队伍效果时勾选。</p>
+              <p class="footer-note">干员自带盟约来自干员配置（锏：卡西米尔 / 谢拉格 / 莱塔尼亚）并锁定；其余需转职的盟约受转职名额 transferSlots 限制；灵巧、绝技无需转职。</p>
               <div id="condition-fields" class="condition-list">${conditionFieldsHtml()}</div>
             </section>
 
@@ -507,16 +507,8 @@
     }
     if (element.dataset.alliance) {
       const id = element.dataset.alliance;
-      if (element.checked) {
-        if (!state.alliances.includes(id)) state.alliances.push(id);
-        ensureConditions(id);
-      } else {
-        state.alliances = state.alliances.filter((item) => item !== id);
-      }
-      return;
-    }
-    if (element.dataset.optrait) {
-      state.operatorTraits[element.dataset.optrait] = element.checked;
+      state.alliances = selection.toggle(state.alliances, id, element.checked, currentOperatorConfig());
+      state.alliances.forEach(ensureConditions);
       return;
     }
     if (element.dataset.teameffect) {
@@ -593,10 +585,9 @@
     conditions["equip.ultimateHammers"] = state.ultimateHammers;
 
     const effects = rules.getActiveEffects({
-      alliances: state.alliances,
+      alliances: selection.normalize(state.alliances, currentOperatorConfig()),
       equipment: state.equipment,
       teamEffects: Object.keys(state.teamEffects).filter((id) => state.teamEffects[id]),
-      operatorTraits: Object.keys(state.operatorTraits).filter((id) => state.operatorTraits[id]),
       conditions,
       targetStates: {
         frozen: state.target.frozen,
@@ -731,8 +722,9 @@
       targetTrembling: state.targetTrembling
     });
     const b = preset.baseAttackBreakdown;
+    const bondNames = (op.bonds || []).map((id) => rules.findAlliance(id)?.name || id);
     box.innerHTML = `
-      <div class="summary-head"><strong>${esc(op.name)}</strong><span>${esc(op.className)} · ${esc(op.tier)} · ${esc(op.bonds.join(" / "))}</span></div>
+      <div class="summary-head"><strong>${esc(op.name)}</strong><span>${esc(op.className)} · ${esc(op.tier)} · ${esc(bondNames.join(" / "))}</span></div>
       <p class="summary-line"><span>特性</span>${esc(op.trait)}</p>
       <p class="summary-line"><span>当前技能</span>${esc(preset.summary.skill)}</p>
       <p class="summary-line"><span>天赋</span>${esc(preset.summary.talent)}</p>
@@ -946,10 +938,15 @@
       return;
     }
     if (element.dataset.op === "operatorId") {
+      const oldOperator = operators.get(previousOperator) || selection.DEFAULT_OPERATOR;
+      state.alliances = selection.switchOperator(state.alliances, oldOperator, currentOperatorConfig());
+      state.alliances.forEach(ensureConditions);
       if (state.operatorId === "degenbrecher" && previousOperator !== "degenbrecher") {
         applyPresetDefaults(state.presetStatus);
       }
       renderOperatorFields();
+      renderAllianceList();
+      renderConditionFields();
       update();
       return;
     }
@@ -968,7 +965,7 @@
         element.dataset.ts !== undefined || element.dataset.adv !== undefined ||
         element.dataset.equip !== undefined || element.dataset.ultimate !== undefined ||
         element.dataset.condition !== undefined ||
-        element.dataset.optrait !== undefined || element.dataset.teameffect !== undefined ||
+        element.dataset.teameffect !== undefined ||
         element.dataset.op !== undefined) {
       update();
     }
@@ -986,11 +983,7 @@
       throw new Error("配置版本与当前数据版本不一致");
     }
     Object.assign(state, JSON.parse(JSON.stringify(data.state)));
-    state.alliances = (state.alliances || []).filter((id) => rules.findAlliance(id));
-    state.operatorTraits = {
-      ...Object.fromEntries((operators.traits || []).map((item) => [item.id, false])),
-      ...(state.operatorTraits || {})
-    };
+    state.alliances = selection.normalize(state.alliances, currentOperatorConfig());
     state.teamEffects = {
       ...Object.fromEntries((rules.teamEffects || []).map((item) => [item.id, false])),
       ...(state.teamEffects || {})
