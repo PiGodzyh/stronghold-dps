@@ -205,8 +205,9 @@
         ${selectHtml("模组", 'data-op="module"', moduleOptions, state.module)}
         ${selectHtml("模组等级", 'data-op="moduleLevel"', moduleLevelOptions, state.moduleLevel)}
         ${selectHtml("潜能", 'data-op="potential"', potentialOptions, state.potential)}
-        ${selectHtml("自持有养成", 'data-op="selfOwned"', op.selfOwned.map((item) => ({ value: item.value, label: item.label })), state.selfOwned, true)}
+        ${selectHtml("局外练度档位", 'data-op="selfOwned"', op.selfOwned.map((item) => ({ value: item.value, label: item.label })), state.selfOwned, true)}
       </div>
+      <p class="footer-note">局外练度按实际养成状态选择档位：一档精英0 Lv.1、二档精英1 Lv.1、三档精英2 Lv.1、四档精英2 Lv.60。本计算器只用攻击力一列（0% / +5% / +10% / +10%）；防御与生命不影响伤害。</p>
       <div class="check-grid" style="margin-top: 10px">
         <label class="check-row">
           <input type="checkbox" data-op="targetBlocked"${state.targetBlocked ? " checked" : ""}>
@@ -647,7 +648,7 @@
       <p class="summary-line"><span>当前技能</span>${esc(preset.summary.skill)}</p>
       <p class="summary-line"><span>天赋</span>${esc(preset.summary.talent)}</p>
       <p class="summary-line"><span>模组</span>${esc(preset.summary.module)}</p>
-      <p class="summary-foot">基础攻击力 ${format(b.leveled)}（${esc(["精英0", "精英1", "精英2"][b.elite])} ${b.level}级）+ 潜能 ${format(b.potentialAttack)} + 模组 ${format(b.moduleAttack)}${b.selfOwnedPercent ? ` → 自持有 ×${(1 + b.selfOwnedPercent / 100).toFixed(2)}` : ""} = <strong>${format(preset.baseAttack)}</strong></p>`;
+      <p class="summary-foot">基础攻击力 ${format(b.leveled)}（${esc(["精英0", "精英1", "精英2"][b.elite])} ${b.level}级）+ 潜能 ${format(b.potentialAttack)} + 模组 ${format(b.moduleAttack)}${b.selfOwnedPercent ? ` → 局外练度 ×${(1 + b.selfOwnedPercent / 100).toFixed(2)}` : ""} = <strong>${format(preset.baseAttack)}</strong></p>`;
   }
 
   function listOrEmpty(items, emptyText) {

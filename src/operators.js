@@ -78,10 +78,10 @@
         elite: { label: "精锐（精二60级 / 技能7 / 模组Y3）", elite: 2, level: 60, skillLevel: 7, module: "Y", moduleLevel: 3 }
       },
       selfOwned: [
-        { value: "none", label: "未持有（+0%）", attackPercent: 0 },
-        { value: "e1", label: "自持有精一（基础属性 +5%）", attackPercent: 5 },
-        { value: "e2", label: "自持有精二（基础属性 +10%）", attackPercent: 10 },
-        { value: "max", label: "自持有精二60级（基础属性 +10%）", attackPercent: 10 }
+        { value: "none", tier: "一档", label: "一档 · 精英0 Lv.1（未精一）— 无属性加成", attackPercent: 0 },
+        { value: "e1", tier: "二档", label: "二档 · 精英1 Lv.1（精一即可）— 攻击/防御 +5%", attackPercent: 5 },
+        { value: "e2", tier: "三档", label: "三档 · 精英2 Lv.1（精二即可）— 攻击 +10%，防御/生命 +5%", attackPercent: 10 },
+        { value: "max", tier: "四档", label: "四档 · 精英2 Lv.60（精二60级）— 攻击/防御/生命 +10%", attackPercent: 10 }
       ],
       notes: [
         "卫戍协议固定养成：普通为精二1级 / 技能4 / 无模组；精锐为精二60级 / 技能7 / 模组Y3。信赖固定 0%。",
@@ -119,6 +119,8 @@
       potentialAttack,
       moduleAttack,
       selfOwnedPercent: selfOwned.attackPercent,
+      selfOwnedTier: selfOwned.tier,
+      selfOwnedLabel: selfOwned.label,
       elite,
       level,
       maxLevel: phase.maxLevel,
@@ -215,7 +217,7 @@
     assumptions.push(`天赋“活着的传奇”：无视 ${defIgnore}% 防御（${trembleApplies ? "目标处于战栗" : "目标未战栗，仅按触发天赋当次的 10% 概率期望计"}）`);
     if (merged.module === "X" && moduleLevel > 0) assumptions.push("模组 X：技能造成的伤害 ×1.10");
     if (merged.module === "Y" && moduleLevel > 0) assumptions.push("模组 Y：攻击无视 70 点防御" + (attackPercent ? `，攻击力 +${attackPercent}%` : ""));
-    if (stats.selfOwnedPercent) assumptions.push(`自持有养成：基础攻击力 ×${(1 + stats.selfOwnedPercent / 100).toFixed(2)}`);
+    if (stats.selfOwnedPercent) assumptions.push(`局外练度档位：${stats.selfOwnedLabel} → 基础攻击力 ×${(1 + stats.selfOwnedPercent / 100).toFixed(2)}`);
     if (skill.id === 2) assumptions.push(`S2 目标${targetBlocked ? "被阻挡（3 次斩击）" : "未被阻挡（2 次斩击）"}`);
     if (skill.id === 3) assumptions.push("S3 技能时长按 5 秒估算（PRTS 备注：每 0.3 秒 1 次伤害，共 10 次，随后收尾）");
     if (skill.id === 1) assumptions.push("S1 为瞬发技能，DPS 按一次攻击间隔 1.3 秒估算");

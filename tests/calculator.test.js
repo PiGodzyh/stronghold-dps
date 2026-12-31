@@ -286,3 +286,14 @@ test("degenbrecher end-to-end hand calculation against 1000 defense", () => {
   assert.ok(Math.abs(result.skill.main.dph - 19694.892) < 1e-6);
   assert.ok(Math.abs(result.normal.main.dph - 283.2528) < 1e-6);
 });
+
+test("局外练度四档只按攻击力列缩放基础攻击力", () => {
+  const build = (selfOwned) => operators.buildPreset("degenbrecher", {
+    presetStatus: "elite", skill: 3, skillLevel: 7, module: "Y", moduleLevel: 3, potential: 1, selfOwned
+  });
+  assert.equal(build("none").baseAttack, 668);
+  assert.ok(Math.abs(build("e1").baseAttack - 668 * 1.05) < 1e-9);
+  assert.ok(Math.abs(build("e2").baseAttack - 668 * 1.10) < 1e-9);
+  assert.ok(Math.abs(build("max").baseAttack - 668 * 1.10) < 1e-9);
+  assert.match(build("e1").assumptions.join("\n"), /二档/);
+});
