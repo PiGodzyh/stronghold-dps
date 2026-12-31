@@ -56,12 +56,8 @@
     bossId: "boss_1",
     presetStatus: "elite",
     skill: 3,
-    skillLevel: 7,
     module: "Y",
-    moduleLevel: 3,
     potential: 1,
-    elite: 2,
-    level: 60,
     selfOwned: "none",
     targetBlocked: true,
     targetTrembling: true,
@@ -135,7 +131,6 @@
     const normal = bosses.list().filter((boss) => !boss.hidden);
     const hidden = bosses.list().filter((boss) => boss.hidden);
     return `
-      <option value="custom"${state.bossId === "custom" ? " selected" : ""}>手动输入（不使用 Boss 预设）</option>
       <optgroup label="终极模拟 · 第 14 回合（终局领袖）">${normal.map(option).join("")}</optgroup>
       <optgroup label="终极模拟 · 第 15 回合（隐秘核心）">${hidden.map(option).join("")}</optgroup>`;
   }
@@ -143,7 +138,7 @@
   function bossSummaryHtml() {
     const boss = bosses.get(state.bossId);
     if (!boss) {
-      return `<p class="hint">当前手动输入目标防御/法抗，不显示 Boss 血量与击杀参考。</p>`;
+      return `<p class="hint">请选择 Boss 预设。</p>`;
     }
     const notes = [
       `终极模拟 · 第 ${boss.round} 回合${boss.hidden ? " · 隐秘核心" : ""}`,
@@ -154,7 +149,9 @@
       <div class="summary-box">
         <div class="summary-head"><strong>${esc(boss.name)}</strong><span>${esc(boss.enemyId)}</span></div>
         <p class="summary-line"><span>生命值</span>${format(boss.hp)}</p>
-        <p class="summary-line"><span>防御 / 法抗</span>${format(boss.defense)} / ${formatPct(boss.artsResistance)}%</p>
+        <p class="summary-line"><span>防御力</span>${format(boss.defense)}</p>
+        <p class="summary-line"><span>法术抗性</span>${formatPct(boss.artsResistance)}%</p>
+        <p class="summary-line"><span>元素抗性</span>${formatPct(boss.elementalResistance)}%</p>
         <p class="summary-foot">${notes.map(esc).join("；")}。</p>
       </div>`;
   }
@@ -221,6 +218,7 @@
     }
 
     const op = operators.get(state.operatorId);
+    const preset = op.presets[state.presetStatus] || op.presets.elite;
     const operatorOptions = [
       { value: "degenbrecher", label: "锏（Ⅵ阶预设）" },
       { value: "custom", label: "自定义干员" }
@@ -230,31 +228,25 @@
       { value: "elite", label: op.presets.elite.label }
     ];
     const skillOptions = op.skills.map((skill) => ({ value: skill.id, label: `S${skill.id} ${skill.name}` }));
-    const levelOptions = operators.SKILL_LEVEL_LABELS.map((label, index) => ({ value: index + 1, label }));
     const moduleOptions = [
       { value: "none", label: "无模组" },
       { value: "X", label: `X「${op.modules.X.name}」` },
       { value: "Y", label: `Y「${op.modules.Y.name}」` }
     ];
-    const moduleLevelOptions = [0, 1, 2, 3].map((level) => ({ value: level, label: level === 0 ? "—" : `Lv.${level}` }));
     const potentialOptions = [1, 2, 3, 4, 5, 6].map((value) => ({ value, label: `潜能 ${value}` }));
-    const eliteOptions = [{ value: 0, label: "精英0" }, { value: 1, label: "精英1" }, { value: 2, label: "精英2" }];
     const skill = op.skills.find((item) => item.id === Number(state.skill)) || op.skills[2];
+    const fixedBuild = `${["精英0", "精英1", "精英2"][preset.elite]} Lv.${preset.level} · 技能 ${preset.skillLevel} 级 · ${preset.moduleLevel > 0 ? `模组等级 ${preset.moduleLevel}` : "无模组"}`;
 
     return `
       <div class="field-grid">
         ${selectHtml("干员预设", 'data-op="operatorId"', operatorOptions, state.operatorId, true)}
         ${selectHtml("预设状态", 'data-op="presetStatus"', presetOptions, state.presetStatus, true)}
         ${selectHtml("技能", 'data-op="skill"', skillOptions, state.skill)}
-        ${selectHtml("技能等级", 'data-op="skillLevel"', levelOptions, state.skillLevel)}
-        ${selectHtml("精英化", 'data-op="elite"', eliteOptions, state.elite)}
-        ${inputHtml("等级", 'data-op="level"', state.level, { min: 1, max: 90, step: 1 })}
-        ${selectHtml("模组", 'data-op="module"', moduleOptions, state.module)}
-        ${selectHtml("模组等级", 'data-op="moduleLevel"', moduleLevelOptions, state.moduleLevel)}
+        ${preset.moduleLevel > 0 ? selectHtml("模组", 'data-op="module"', moduleOptions, state.module) : ""}
         ${selectHtml("潜能", 'data-op="potential"', potentialOptions, state.potential)}
         ${selectHtml("局外练度档位", 'data-op="selfOwned"', op.selfOwned.map((item) => ({ value: item.value, label: item.label })), state.selfOwned, true)}
       </div>
-      <p class="footer-note">局外练度按实际养成状态选择档位：一档精英0 Lv.1、二档精英1 Lv.1、三档精英2 Lv.1、四档精英2 Lv.60。本计算器只用攻击力一列（0% / +5% / +10% / +10%）；防御与生命不影响伤害。</p>
+      <p class="footer-note">当前模拟固定养成：${esc(fixedBuild)}（由预设状态决定，不可编辑）；信赖固定 0%。局外练度按实际养成状态选择档位：一档精英0 Lv.1、二档精英1 Lv.1、三档精英2 Lv.1、四档精英2 Lv.60；本计算器只用攻击力一列（0% / +5% / +10% / +10%）。</p>
       <div class="check-grid" style="margin-top: 10px">
         <label class="check-row">
           <input type="checkbox" data-op="targetBlocked"${state.targetBlocked ? " checked" : ""}>
@@ -374,12 +366,7 @@
                 </div>
               </div>
               <div id="boss-summary">${bossSummaryHtml()}</div>
-              <div class="field-grid">
-                ${inputHtml("目标防御力", 'data-target="defense"', state.target.defense, { min: 0 })}
-                ${inputHtml("目标法术抗性（%）", 'data-target="artsResistance"', state.target.artsResistance, { min: 0, max: 100 })}
-                ${inputHtml("目标元素抗性（%）", 'data-target="elementalResistance"', state.target.elementalResistance, { min: 0, max: 100 })}
-                ${inputHtml("目标距离（格，精准狙击镜 >3）", 'data-target="distance"', state.target.distance, { min: 0 })}
-              </div>
+              <p class="footer-note">Boss 的防御力、法术抗性、元素抗性由配置自动带入，无需手动填写。</p>
               <div class="check-grid" style="margin-top: 10px">
                 <label class="check-row"><input type="checkbox" data-ts="frozen"${state.target.frozen ? " checked" : ""}><span class="check-copy"><strong>寒冷 / 冻结</strong><small>谢拉格额外倍率</small></span></label>
                 <label class="check-row"><input type="checkbox" data-ts="paralyzed"${state.target.paralyzed ? " checked" : ""}><span class="check-copy"><strong>麻痹</strong><small>电流维式重锤穿透</small></span></label>
@@ -403,6 +390,7 @@
                 ${inputHtml("物理百分比穿透/无视（%）", 'data-adv="physicalPercentPen"', state.advanced.physicalPercentPen, { min: 0, max: 100 })}
                 ${inputHtml("法术百分比穿透（%）", 'data-adv="artsPercentPen"', state.advanced.artsPercentPen, { min: 0, max: 100 })}
                 ${inputHtml("元素百分比穿透（%）", 'data-adv="elementalPercentPen"', state.advanced.elementalPercentPen, { min: 0, max: 100 })}
+                ${inputHtml("目标距离（格，精准狙击镜 >3 生效）", 'data-target="distance"', state.target.distance, { min: 0 })}
               </div>
               <p class="footer-note">公式：<span class="inline-code">(基础攻击力 × (1 + 攻击力加成%) + 附加攻击力) × 攻击力倍率</span>；之后按防御/法抗减伤，最后乘“造成的伤害提高”类效果。</p>
             </section>
@@ -448,11 +436,7 @@
   function applyPresetDefaults(status) {
     const op = operators.get("degenbrecher");
     const preset = op.presets[status] || op.presets.elite;
-    state.skillLevel = preset.skillLevel;
     state.module = preset.module;
-    state.moduleLevel = preset.moduleLevel;
-    state.elite = preset.elite;
-    state.level = preset.level;
   }
 
   function renderOperatorFields() {
@@ -502,7 +486,7 @@
     if (element.dataset.op) {
       const key = element.dataset.op;
       if (element.type === "checkbox") state[key] = element.checked;
-      else if (["skill", "skillLevel", "moduleLevel", "potential", "elite", "level"].includes(key)) state[key] = num(element.value, 0);
+      else if (["skill", "potential"].includes(key)) state[key] = num(element.value, 0);
       else state[key] = value;
       return;
     }
@@ -612,15 +596,17 @@
     const omittedEffects = [...effects.omittedEffects];
 
     if (isPreset) {
+      const op = operators.get("degenbrecher");
+      const presetState = op.presets[state.presetStatus] || op.presets.elite;
       const preset = operators.buildPreset("degenbrecher", {
         presetStatus: state.presetStatus,
         skill: state.skill,
-        skillLevel: state.skillLevel,
+        skillLevel: presetState.skillLevel,
         module: state.module,
-        moduleLevel: state.moduleLevel,
+        moduleLevel: presetState.moduleLevel,
         potential: state.potential,
-        elite: state.elite,
-        level: state.level,
+        elite: presetState.elite,
+        level: presetState.level,
         selfOwned: state.selfOwned,
         targetBlocked: state.targetBlocked,
         targetTrembling: state.targetTrembling
@@ -684,15 +670,16 @@
       return;
     }
     const op = operators.get("degenbrecher");
+    const presetState = op.presets[state.presetStatus] || op.presets.elite;
     const preset = operators.buildPreset("degenbrecher", {
       presetStatus: state.presetStatus,
       skill: state.skill,
-      skillLevel: state.skillLevel,
+      skillLevel: presetState.skillLevel,
       module: state.module,
-      moduleLevel: state.moduleLevel,
+      moduleLevel: presetState.moduleLevel,
       potential: state.potential,
-      elite: state.elite,
-      level: state.level,
+      elite: presetState.elite,
+      level: presetState.level,
       selfOwned: state.selfOwned,
       targetBlocked: state.targetBlocked,
       targetTrembling: state.targetTrembling
@@ -952,6 +939,11 @@
       throw new Error("配置版本与当前数据版本不一致");
     }
     Object.assign(state, JSON.parse(JSON.stringify(data.state)));
+    const restoredBoss = bosses.get(state.bossId) || bosses.list()[0];
+    state.bossId = restoredBoss.id;
+    state.target.defense = restoredBoss.defense;
+    state.target.artsResistance = restoredBoss.artsResistance;
+    state.target.elementalResistance = restoredBoss.elementalResistance;
     renderShell();
     bindButtons();
     update();

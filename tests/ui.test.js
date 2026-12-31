@@ -1,0 +1,23 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const ui = fs.readFileSync(path.join(__dirname, "..", "src", "ui.js"), "utf8");
+
+test("preset operator fields hide fixed build fields", () => {
+  for (const field of ['data-op="skillLevel"', 'data-op="elite"', 'data-op="level"', 'data-op="moduleLevel"']) {
+    assert.equal(ui.includes(field), false, `${field} should not be exposed`);
+  }
+  for (const field of ['data-op="skill"', 'data-op="module"', 'data-op="potential"', 'data-op="selfOwned"', 'data-op="presetStatus"']) {
+    assert.ok(ui.includes(field), `${field} should stay editable`);
+  }
+});
+
+test("boss defense, resistance and hp are read-only summary values", () => {
+  for (const field of ['data-target="defense"', 'data-target="artsResistance"', 'data-target="elementalResistance"']) {
+    assert.equal(ui.includes(field), false, `${field} should not be editable`);
+  }
+  assert.ok(ui.includes('data-target="distance"'));
+  assert.ok(ui.includes("元素抗性"));
+});
