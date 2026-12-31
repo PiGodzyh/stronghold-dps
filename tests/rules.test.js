@@ -2,11 +2,14 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { alliances, equipment, getActiveEffects } = require("../src/rules.js");
 
-test("contains 26 current alliances and no rotated laterano", () => {
-  assert.equal(alliances.length, 26);
+test("contains the 15 damage alliances and no removed non-damage alliances", () => {
+  assert.equal(alliances.length, 15);
   assert.equal(alliances.filter((item) => item.group === "核心").length, 10);
-  assert.equal(alliances.filter((item) => item.group === "附加").length, 16);
+  assert.equal(alliances.filter((item) => item.group === "附加").length, 5);
   assert.equal(alliances.some((item) => item.id === "laterano"), false);
+  for (const id of ["swift", "stead", "deput", "visi", "mira", "invest", "indom", "mani", "doc", "empty", "solo"]) {
+    assert.equal(alliances.some((item) => item.id === id), false, `${id} should be removed from alliances`);
+  }
   for (const entry of [...alliances, ...equipment]) {
     assert.ok(entry.id);
     assert.ok(entry.name);
@@ -84,13 +87,11 @@ test("kinetic crossbow enters attack scale multiplier as expectation", () => {
   assert.equal(effects.modifiers.attackScale.normal, 1.09);
 });
 
-test("passive effects are visible instead of silently ignored", () => {
-  const effects = getActiveEffects({
-    alliances: ["swift"],
-    equipment: [{ id: "shield", tier: "base" }]
-  });
+test("passive equipment is visible instead of silently ignored", () => {
+  const effects = getActiveEffects({ equipment: [{ id: "shield", tier: "base" }] });
   assert.equal(effects.extraDamage.length, 0);
-  assert.equal(effects.omittedEffects.length, 2);
+  assert.equal(effects.omittedEffects.length, 1);
+  assert.match(effects.omittedEffects[0], /坚守盾牌/);
 });
 
 test("victoria 6-person checkbox is labeled for victoria", () => {
@@ -110,7 +111,7 @@ test("skillful and sunt are applied by default without extra checkboxes", () => 
 });
 
 test("condition-triggered alliance effects no longer need extra checkboxes", () => {
-  const checkedOut = ["skillful", "sunt", "empty", "solo", "raid"];
+  const checkedOut = ["skillful", "sunt", "raid"];
   for (const id of checkedOut) {
     const alliance = alliances.find((item) => item.id === id);
     assert.equal(alliance.conditions.some((item) => item.type === "checkbox"), false, `${id} should not expose checkboxes`);
@@ -124,16 +125,30 @@ test("condition-triggered alliance effects no longer need extra checkboxes", () 
   }
 });
 
-test("raid, empty and solo apply their effects by default", () => {
+test("raid applies its effect by default", () => {
   const raid = getActiveEffects({
     alliances: ["raid"],
     conditions: { "raid.layers": 10 }
   });
   assert.equal(raid.modifiers.attackPercent, 35);
-  const empty = getActiveEffects({ alliances: ["empty"] });
-  assert.equal(empty.modifiers.damageMultipliers[0].value, 1.4);
-  const solo = getActiveEffects({ alliances: ["solo"] });
+});
+
+test("operator traits cooperate and solo apply from operator config", () => {
+  const none = getActiveEffects({});
+  assert.equal(none.modifiers.damageMultipliers.length, 0);
+  assert.equal(none.modifiers.attackPercent, 0);
+  const cooperate = getActiveEffects({ operatorTraits: ["cooperate"] });
+  assert.equal(cooperate.modifiers.damageMultipliers[0].value, 1.4);
+  const solo = getActiveEffects({ operatorTraits: ["solo"] });
   assert.equal(solo.modifiers.attackPercent, 60);
+});
+
+test("three-stead 40% fragile is a standalone team effect", () => {
+  const base = getActiveEffects({});
+  assert.equal(base.modifiers.damageMultipliers.length, 0);
+  const fragile = getActiveEffects({ teamEffects: ["threeSteadFragile"] });
+  assert.equal(fragile.modifiers.damageMultipliers[0].value, 1.4);
+  assert.match(fragile.modifiers.damageMultipliers[0].source, /脆弱/);
 });
 
 test("victoria, sargon, siracusa, ursus and lethania condition effects apply without extra checkboxes", () => {

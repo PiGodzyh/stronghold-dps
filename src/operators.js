@@ -216,6 +216,7 @@
     OPERATORS,
     SKILL_LEVEL_LABELS,
     effects: operatorEffects,
+    traits: operatorData.traits || [],
     list: () => Object.values(OPERATORS),
     get: (id) => OPERATORS[id] || null,
     baseStats,

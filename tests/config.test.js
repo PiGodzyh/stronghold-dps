@@ -8,13 +8,15 @@ const operatorData = require("../src/data/operators.js");
 const rules = require("../src/rules.js");
 const operators = require("../src/operators.js");
 
-const allRows = [...allianceData.effects, ...equipmentData.effects, ...operatorData.effects];
+const allRows = [...allianceData.effects, ...equipmentData.effects, ...operatorData.effects, ...operatorData.traitEffects];
 
 test("every effect row declares a known zone and an existing owner", () => {
   const owners = new Set([
     ...allianceData.alliances.map((item) => item.id),
+    ...allianceData.teamEffects.map((item) => item.id),
     ...equipmentData.equipment.map((item) => item.id),
-    ...Object.keys(operatorData.operators)
+    ...Object.keys(operatorData.operators),
+    ...operatorData.traits.map((item) => item.id)
   ]);
   const ids = new Set();
   for (const row of allRows) {
@@ -52,6 +54,9 @@ test("zone assignments match the agreed multiplier allocation", () => {
     watch_interval: "intervalMultiplier",
     dualArm_weakpoint: "weakpoint",
     kazimierzFlag_mult: "damageMultiplier",
+    threeSteadFragile_mult: "damageMultiplier",
+    cooperate_mult: "damageMultiplier",
+    solo_attack: "attackPercent",
     degen_talent1_normal: "attackScale",
     degen_talent2_pen: "percentPenetration",
     degen_module_x: "skillDamageMultiplier",
@@ -75,6 +80,6 @@ test("expression evaluator handles priorities, ternary, functions and comparison
 test("config tables drive the public rules and operator API", () => {
   assert.equal(rules.alliances, allianceData.alliances);
   assert.equal(rules.equipment, equipmentData.equipment);
-  assert.equal(rules.effects.length, allianceData.effects.length + equipmentData.effects.length);
+  assert.equal(rules.effects.length, allianceData.effects.length + equipmentData.effects.length + operatorData.traitEffects.length);
   assert.equal(operators.OPERATORS.degenbrecher, operatorData.operators.degenbrecher);
 });

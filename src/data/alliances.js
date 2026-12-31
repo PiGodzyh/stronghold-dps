@@ -82,39 +82,9 @@
       description: "攻击力 +(10+1.2×层数)%；3 名不同精准：精准和所有远程干员无视 30% 防御与法抗。"
     },
     {
-      id: "swift", name: "迅捷", group: "附加", activeCount: 2,
-      conditions: [LAYERS], omittedReason: "只影响技能回转",
-      description: "技能结束概率回技力，不直接改变单次 DPH/DPS。"
-    },
-    {
       id: "skillful", name: "灵巧", group: "附加", activeCount: 2,
       conditions: [LAYERS],
       description: "灵巧干员及周围 4 格攻速 +(10+1×层数)。"
-    },
-    {
-      id: "stead", name: "坚守", group: "附加", activeCount: 2,
-      conditions: [LAYERS], omittedReason: "只影响生命与承伤",
-      description: "生命与承伤，不参与 DPH/DPS。"
-    },
-    {
-      id: "deput", name: "助力", group: "附加", activeCount: 2,
-      conditions: [LAYERS], omittedReason: "只影响防御与层数",
-      description: "防御与层数，不直接参与 DPH/DPS。"
-    },
-    {
-      id: "visi", name: "远见", group: "附加", activeCount: 2,
-      conditions: [LAYERS], omittedReason: "经济类",
-      description: "经济类，不参与 DPH/DPS。"
-    },
-    {
-      id: "mira", name: "奇迹", group: "附加", activeCount: 2,
-      conditions: [LAYERS], omittedReason: "刷新经济类",
-      description: "刷新经济类，不参与 DPH/DPS。"
-    },
-    {
-      id: "invest", name: "投资人", group: "附加", activeCount: 3,
-      conditions: [LAYERS], omittedReason: "获得时特质翻倍",
-      description: "获得时特质翻倍，不直接参与 DPH/DPS。"
     },
     {
       id: "raid", name: "突袭", group: "附加", activeCount: 2,
@@ -122,34 +92,9 @@
       description: "特殊再部署期间攻击力 +(25+1×层数)%；达到 50 层：所有干员攻速 +50。"
     },
     {
-      id: "indom", name: "不屈", group: "附加", activeCount: 2,
-      conditions: [LAYERS], omittedReason: "复活与技力",
-      description: "复活与技力，不直接参与 DPH/DPS。"
-    },
-    {
-      id: "mani", name: "调和", group: "附加", activeCount: 1,
-      conditions: [], omittedReason: "仅补足核心盟约人数",
-      description: "使场上核心盟约激活人数 +1，无直接伤害效果。"
-    },
-    {
-      id: "empty", name: "协防干员", group: "附加", activeCount: 2,
-      conditions: [],
-      description: "协防干员伤害提升至 120%，精锐 140%（独立乘区，不在攻击力加算组）。"
-    },
-    {
-      id: "solo", name: "独行", group: "附加", activeCount: 1,
-      conditions: [],
-      description: "独行干员攻击力和生命值 +60%。"
-    },
-    {
       id: "sunt", name: "绝技", group: "附加", activeCount: 2,
       conditions: [],
       description: "在场 2 名精锐时，精锐干员攻击力 +30%。"
-    },
-    {
-      id: "doc", name: "聚合", group: "附加", activeCount: 2,
-      conditions: [LAYERS], omittedReason: "只影响回复与庇护",
-      description: "回复与庇护，不参与 DPH/DPS。"
     },
     {
       id: "arcane", name: "奥术", group: "附加", activeCount: 2,
@@ -159,6 +104,15 @@
         { id: "shredStacks", label: "目标已叠法抗降低层数（每次受伤 -1）", type: "number", min: 0, max: 400, default: 0 }
       ],
       description: "每个非附加伤害事件额外造成 (20+0.4×层数)% 攻击力法伤；3 奥术：每次受伤法抗 -1（上限 -(30+0.05×层数)）。"
+    }
+  ];
+
+  // 盟约之外、需要单独勾选的团队效果
+  const teamEffects = [
+    {
+      id: "threeSteadFragile",
+      name: "三坚守40%脆弱",
+      description: "在场 3 名不同【坚守】干员：坚守干员受到伤害时，伤害来源获得持续 5 秒的 40% 脆弱（受到的伤害 +40%）。"
     }
   ];
 
@@ -265,15 +219,13 @@
     // 突袭
     { id: "raid_attack", owner: "raid", zone: "attackPercent", source: "突袭·再部署期间", value: "25 + layers" },
     { id: "raid_speed", owner: "raid", zone: "attackSpeed", source: "突袭 50 层", when: "layers >= 50", value: "50" },
-    // 协防干员
-    {
-      id: "empty_mult", owner: "empty", zone: "damageMultiplier", source: "协防干员", value: "1.4",
-      assumption: "协防干员：按精锐 140% 计（独立乘区）"
-    },
-    // 独行
-    { id: "solo_attack", owner: "solo", zone: "attackPercent", source: "独行", value: "60" },
     // 绝技
     { id: "sunt_attack", owner: "sunt", zone: "attackPercent", source: "绝技", value: "30" },
+    // 三坚守 40% 脆弱（特殊勾选）
+    {
+      id: "threeSteadFragile_mult", owner: "threeSteadFragile", zone: "damageMultiplier", source: "三坚守 40% 脆弱", value: "1.4",
+      assumption: "三坚守 40% 脆弱：目标受到的伤害 +40%（抗性后独立乘区）"
+    },
     // 奥术
     {
       id: "arcane_extra", owner: "arcane", zone: "extraDamage",
@@ -294,5 +246,5 @@
     }
   ];
 
-  return { LAYERS, SIX, alliances, effects };
+  return { LAYERS, SIX, alliances, teamEffects, effects };
 });

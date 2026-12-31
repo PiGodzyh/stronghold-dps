@@ -101,6 +101,8 @@
       finalDamagePercent: 0
     },
     alliances: ["kazimierz", "kjerag", "lethania"],
+    operatorTraits: {},
+    teamEffects: {},
     conditions: {},
     equipment: [{ id: "none", tier: "base" }, { id: "none", tier: "base" }],
     ultimateHammers: 0
@@ -118,6 +120,8 @@
   }
 
   state.alliances.forEach(ensureConditions);
+  for (const item of operators.traits || []) state.operatorTraits[item.id] = false;
+  for (const item of rules.teamEffects || []) state.teamEffects[item.id] = false;
 
   const defaultBoss = bosses.get(state.bossId);
   if (defaultBoss) {
@@ -192,6 +196,19 @@
     return Object.entries(DAMAGE_TYPE_LABELS).map(([value, label]) => ({ value, label: `${label}伤害` }));
   }
 
+  function operatorTraitChecksHtml() {
+    const traits = operators.traits || [];
+    if (!traits.length) return "";
+    return `
+      <div class="check-grid" style="margin-top: 10px">
+        ${traits.map((trait) => `
+          <label class="check-row">
+            <input type="checkbox" data-optrait="${esc(trait.id)}"${state.operatorTraits[trait.id] ? " checked" : ""}>
+            <span class="check-copy"><strong>${esc(trait.name)}</strong><small>${esc(trait.description)}</small></span>
+          </label>`).join("")}
+      </div>`;
+  }
+
   function operatorFieldsHtml() {
     if (state.operatorId === "custom") {
       const c = state.custom;
@@ -214,7 +231,8 @@
           ${selectHtml("普攻伤害类型", 'data-custom="normalDamageType"', damageTypeOptions(), c.normalDamageType)}
           ${selectHtml("技能伤害类型", 'data-custom="skillDamageType"', damageTypeOptions(), c.skillDamageType)}
         </div>
-        <p class="footer-note">自定义干员走同一套乘区：技能加攻加入攻击力加算组，技能倍率在减防/减抗前生效；盟约与装备自动叠加。</p>`;
+        <p class="footer-note">自定义干员走同一套乘区：技能加攻加入攻击力加算组，技能倍率在减防/减抗前生效；盟约与装备自动叠加。</p>
+        ${operatorTraitChecksHtml()}`;
     }
 
     const op = operators.get(state.operatorId);
@@ -247,6 +265,7 @@
         ${selectHtml("局外练度档位", 'data-op="selfOwned"', op.selfOwned.map((item) => ({ value: item.value, label: item.label })), state.selfOwned, true)}
       </div>
       <p class="footer-note">当前模拟固定养成：${esc(fixedBuild)}（由预设状态决定，不可编辑）；信赖固定 0%。局外练度按实际养成状态选择档位：一档精英0 Lv.1、二档精英1 Lv.1、三档精英2 Lv.1、四档精英2 Lv.60；本计算器只用攻击力一列（0% / +5% / +10% / +10%）。</p>
+      ${operatorTraitChecksHtml()}
       <div class="check-grid" style="margin-top: 10px">
         <label class="check-row">
           <input type="checkbox" data-op="targetBlocked"${state.targetBlocked ? " checked" : ""}>
@@ -261,6 +280,20 @@
       <p class="footer-note">${esc(skill.type)}。${esc(op.notes[0])}</p>`;
   }
 
+  function teamEffectsHtml() {
+    const items = rules.teamEffects || [];
+    if (!items.length) return "";
+    return `
+      <div class="alliance-group-title">特殊效果</div>
+      <div class="check-grid">
+        ${items.map((item) => `
+          <label class="check-row">
+            <input type="checkbox" data-teameffect="${esc(item.id)}"${state.teamEffects[item.id] ? " checked" : ""}>
+            <span class="check-copy"><strong>${esc(item.name)}</strong><small>${esc(item.description)}</small></span>
+          </label>`).join("")}
+      </div>`;
+  }
+
   function allianceListHtml() {
     const group = (name) => rules.alliances
       .filter((item) => item.group === name)
@@ -270,11 +303,14 @@
           <span>${esc(item.name)}</span>
           <small>${item.activeCount}人</small>
         </label>`).join("");
+    const coreCount = rules.alliances.filter((item) => item.group === "核心").length;
+    const extraCount = rules.alliances.filter((item) => item.group === "附加").length;
     return `
-      <div class="alliance-group-title">核心盟约 · 10</div>
+      <div class="alliance-group-title">核心盟约 · ${coreCount}</div>
       <div class="alliance-grid">${group("核心")}</div>
-      <div class="alliance-group-title">附加盟约 · 16</div>
-      <div class="alliance-grid">${group("附加")}</div>`;
+      <div class="alliance-group-title">附加盟约 · ${extraCount}</div>
+      <div class="alliance-grid">${group("附加")}</div>
+      ${teamEffectsHtml()}`;
   }
 
   function conditionFieldsHtml() {
@@ -479,6 +515,14 @@
       }
       return;
     }
+    if (element.dataset.optrait) {
+      state.operatorTraits[element.dataset.optrait] = element.checked;
+      return;
+    }
+    if (element.dataset.teameffect) {
+      state.teamEffects[element.dataset.teameffect] = element.checked;
+      return;
+    }
     if (element.dataset.condition) {
       state.conditions[element.dataset.condition] = element.type === "checkbox" ? element.checked : num(element.value, 0);
       return;
@@ -551,6 +595,8 @@
     const effects = rules.getActiveEffects({
       alliances: state.alliances,
       equipment: state.equipment,
+      teamEffects: Object.keys(state.teamEffects).filter((id) => state.teamEffects[id]),
+      operatorTraits: Object.keys(state.operatorTraits).filter((id) => state.operatorTraits[id]),
       conditions,
       targetStates: {
         frozen: state.target.frozen,
@@ -922,6 +968,7 @@
         element.dataset.ts !== undefined || element.dataset.adv !== undefined ||
         element.dataset.equip !== undefined || element.dataset.ultimate !== undefined ||
         element.dataset.condition !== undefined ||
+        element.dataset.optrait !== undefined || element.dataset.teameffect !== undefined ||
         element.dataset.op !== undefined) {
       update();
     }
@@ -939,6 +986,15 @@
       throw new Error("配置版本与当前数据版本不一致");
     }
     Object.assign(state, JSON.parse(JSON.stringify(data.state)));
+    state.alliances = (state.alliances || []).filter((id) => rules.findAlliance(id));
+    state.operatorTraits = {
+      ...Object.fromEntries((operators.traits || []).map((item) => [item.id, false])),
+      ...(state.operatorTraits || {})
+    };
+    state.teamEffects = {
+      ...Object.fromEntries((rules.teamEffects || []).map((item) => [item.id, false])),
+      ...(state.teamEffects || {})
+    };
     const restoredBoss = bosses.get(state.bossId) || bosses.list()[0];
     state.bossId = restoredBoss.id;
     state.target.defense = restoredBoss.defense;

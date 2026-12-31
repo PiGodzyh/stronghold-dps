@@ -26,9 +26,9 @@ GitHub Pages：<https://pigodzyh.github.io/stronghold-dps/>
 所有“效果 → 乘区”的分配集中在 `src/data/`，新增或调整效果时只改配置表，不用改计算逻辑：
 
 - `src/data/zones.js`：乘区字典（`attackPercent` 攻击力%加算组、`additionalAttack` 附加攻击力、`attackScale` 攻击力倍率、`damageMultiplier` 抗性后伤害提高、`extraDamage` 额外/周期伤害、`attackSpeed` 攻速等）。
-- `src/data/alliances.js`：26 个盟约的来源信息 + 效果行。
+- `src/data/alliances.js`：15 个盟约（10 核心 + 5 附加）的来源信息 + 效果行；另有单独勾选的团队效果「三坚守40%脆弱」。
 - `src/data/equipment.js`：71 件装备的来源信息 + 效果行（纯功能装备用 `omittedReason` 标记）。
-- `src/data/operators.js`：干员数据（锏）+ 天赋/模组/局外练度效果行。
+- `src/data/operators.js`：干员数据（锏）+ 天赋/模组/局外练度效果行 + 干员属性（协防干员/独行）及其效果行。
 - `src/data/expr.js`：公式字符串求值器（支持 `+ - * /`、三元、比较、`min/max/round`，以及 `{...}` 模板插值），不依赖 `eval`。
 - `src/data/effect-engine.js`：把效果行按 `zone` 累加进 `emptyEffects()` 的通用累加器。
 - `src/rules.js` / `src/operators.js`：只负责组装上下文（层数、装备件数、目标状态等）并调用累加器。
@@ -40,7 +40,7 @@ GitHub Pages：<https://pigodzyh.github.io/stronghold-dps/>
   when: "target.frozen", value: "(135 + layers) / 100" }
 ```
 
-`id` 全局唯一，`owner` 对应盟约 / 装备 / 干员 id，`when` 是条件表达式（缺省总成立），`value` 是数值或公式字符串；`extraDamage` 行再用 `damageType / base / flatValue / multiplier / cadence / probability / hits / skillOnly / useDamageMultipliers` 等字段描述。运行 `node tools/export-effects-csv.cjs` 可把全部 87 行导出到 `docs/effects.csv` 方便表格查看。
+`id` 全局唯一，`owner` 对应盟约 / 装备 / 干员 / 干员属性 / 团队效果 id，`when` 是条件表达式（缺省总成立），`value` 是数值或公式字符串；`extraDamage` 行再用 `damageType / base / flatValue / multiplier / cadence / probability / hits / skillOnly / useDamageMultipliers` 等字段描述。运行 `node tools/export-effects-csv.cjs` 可把全部 88 行导出到 `docs/effects.csv` 方便表格查看。
 
 ## Boss 预设（终极模拟）
 
@@ -54,8 +54,9 @@ GitHub Pages：<https://pigodzyh.github.io/stronghold-dps/>
 - 干员预设：**锏**（Ⅵ阶，普通 = 精二 1 级 / 技能 4 / 无模组；精锐 = 精二 60 级 / 技能 7 / 模组 Y3；信赖固定 0%）。
 - 锏可选项：S1/S2/S3、预设状态（普通 / 精锐）、模组 X/Y（仅精锐状态）、潜能 1–6、局外练度档位（精英0 Lv.1 / 精英1 Lv.1 / 精英2 Lv.1 / 精英2 Lv.60）、目标被阻挡、目标战栗。技能等级、精英化、等级、模组等级由预设状态固定，仅只读展示。
 - 锏天赋：第一天赋攻击力倍率（10% 概率 / S2、S3 100% 触发）、第二天赋无视防御、模组 X 技能伤害 +10%、模组 Y 攻击 +5%/+8% 与固定穿防 70。
-- 当前 26 个盟约（10 核心 + 16 附加；已移除轮替的拉特兰）。
-- 条件触发的盟约默认按生效计：谢拉格目标默认永久寒冷/冻结；灵巧、绝技、独行、协防干员、突袭等勾选盟约即生效，不再单独设条件勾选框；6 人/3 人盟约仍用勾选框选择。卡西米尔提供“直接叠满”部署加成选项。
+- 当前 15 个盟约（10 核心 + 5 附加：精准、灵巧、突袭、绝技、奥术）。不加伤害的迅捷、助力、远见、奇迹、投资人、不屈、调和、聚合等附加盟约已移除。
+- 条件触发的盟约默认按生效计：谢拉格目标默认永久寒冷/冻结；灵巧、绝技、突袭等勾选盟约即生效，不再单独设条件勾选框；6 人/3 人盟约仍用勾选框选择。卡西米尔提供“直接叠满”部署加成选项。
+- 盟约区另有单独勾选框「三坚守40%脆弱」（40% 脆弱按抗性后独立乘区 ×1.4 计）；「协防干员（精锐 140%）」「独行（攻击力 +60%）」属于干员自身属性，放在干员配置区勾选。
 - 装备 0–2 件，支持基础/进阶品质与组合装备成品。
 - 自定义干员：手填基础攻击力、技能加攻、技能倍率、命中、间隔、时长、攻击力倍率、伤害类型。
 - 输出：最终攻击力拆解、主伤害 DPH、额外/周期伤害明细、平 A DPS、技能期 DPS、假设与未计入效果。
@@ -71,7 +72,7 @@ GitHub Pages：<https://pigodzyh.github.io/stronghold-dps/>
 node --test tests/*.test.js
 ```
 
-当前 44 个测试，覆盖公式顺序、减伤保底、负法抗、穿透、多段、概率期望、DPS、攻速 clamp、锏预设、四档局外练度、主要盟约/装备规则、盟约默认条件、Boss 预设数据、界面字段约束、配置表乘区分配与表达式求值器。
+当前 47 个测试，覆盖公式顺序、减伤保底、负法抗、穿透、多段、概率期望、DPS、攻速 clamp、锏预设、四档局外练度、主要盟约/装备规则、盟约默认条件、干员属性与三坚守特殊效果、Boss 预设数据、界面字段约束、配置表乘区分配与表达式求值器。
 
 ## 目录
 

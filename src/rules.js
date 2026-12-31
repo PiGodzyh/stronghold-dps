@@ -5,13 +5,14 @@
     isNode ? require("./data/zones.js") : root.GarrisonZones,
     isNode ? require("./data/effect-engine.js") : root.GarrisonEffectEngine,
     isNode ? require("./data/alliances.js") : root.GarrisonAllianceData,
-    isNode ? require("./data/equipment.js") : root.GarrisonEquipmentData
+    isNode ? require("./data/equipment.js") : root.GarrisonEquipmentData,
+    isNode ? require("./data/operators.js") : root.GarrisonOperatorData
   );
   if (isNode) {
     module.exports = api;
   }
   root.GarrisonRules = api;
-})(typeof window !== "undefined" ? window : globalThis, function (expr, zones, engine, allianceData, equipmentData) {
+})(typeof window !== "undefined" ? window : globalThis, function (expr, zones, engine, allianceData, equipmentData, operatorData) {
   const DATA_VERSION = "规程·序列Ⅰ / 1.0.2";
   const SOURCES = {
     alliances: "https://prts.wiki/w/卫戍协议·规程/PRTS盟约记录/盟约报告",
@@ -22,10 +23,14 @@
 
   const alliances = allianceData.alliances;
   const equipment = equipmentData.equipment;
-  const effects = [...allianceData.effects, ...equipmentData.effects];
+  const teamEffects = allianceData.teamEffects || [];
+  const operatorTraits = operatorData.traits || [];
+  const effects = [...allianceData.effects, ...equipmentData.effects, ...operatorData.traitEffects];
   const effectsByOwner = engine.indexByOwner(effects);
   const allianceById = Object.fromEntries(alliances.map((item) => [item.id, item]));
   const equipmentById = Object.fromEntries(equipment.map((item) => [item.id, item]));
+  const teamEffectById = Object.fromEntries(teamEffects.map((item) => [item.id, item]));
+  const traitById = Object.fromEntries(operatorTraits.map((item) => [item.id, item]));
 
   function normalizeTarget(targetStates) {
     const source = targetStates || {};
@@ -91,6 +96,16 @@
       engine.applyRows(res, effectsByOwner.get(item.id), equipmentContext(item.tier, selection, equipmentList, selectedAlliances));
     }
 
+    const effectContext = { target: normalizeTarget(selection.targetStates) };
+    for (const id of selection.teamEffects || []) {
+      if (!teamEffectById[id]) continue;
+      engine.applyRows(res, effectsByOwner.get(id), effectContext);
+    }
+    for (const id of selection.operatorTraits || []) {
+      if (!traitById[id]) continue;
+      engine.applyRows(res, effectsByOwner.get(id), effectContext);
+    }
+
     return res;
   }
 
@@ -107,6 +122,8 @@
     SOURCES,
     alliances,
     equipment,
+    teamEffects,
+    operatorTraits,
     effects,
     zones: zones.ZONES,
     getActiveEffects,

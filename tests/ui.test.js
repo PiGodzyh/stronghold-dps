@@ -21,3 +21,8 @@ test("boss defense, resistance and hp are read-only summary values", () => {
   assert.ok(ui.includes('data-target="distance"'));
   assert.ok(ui.includes("元素抗性"));
 });
+
+test("operator traits and team effects are exposed as checkboxes", () => {
+  assert.ok(ui.includes('data-optrait='));
+  assert.ok(ui.includes('data-teameffect='));
+});
