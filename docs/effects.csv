@@ -23,7 +23,7 @@ iberia_six_bounce,alliance,iberia,伊比利亚,extraDamage,额外/周期伤害�
 lethania_attack,alliance,lethania,莱塔尼亚,attackPercent,攻击力加成%（加算组）,,,30 + layers,,,,,,,,,,,莱塔尼亚,,,
 lethania_six_speed,alliance,lethania,莱塔尼亚,attackSpeed,攻击速度（加算）,,six,20,,,,,,,,,,,莱塔尼亚 6 人·乐部,,,
 preci_attack,alliance,preci,精准,attackPercent,攻击力加成%（加算组）,,,10 + 1.2 * layers,,,,,,,,,,,精准,,,
-threePreci_pen,teamEffect,threePreci,三精准（对高台）,percentPenetration,百分比无视/穿透,,,30,physical/arts,,,,,,,,,,,,,
+preci_three_pen,alliance,preci,精准,percentPenetration,百分比无视/穿透,,three,30,physical/arts,,,,,,,,,,,,,
 skillful_speed,alliance,skillful,灵巧,attackSpeed,攻击速度（加算）,,,10 + layers,,,,,,,,,,,灵巧,,,
 raid_attack,alliance,raid,突袭,attackPercent,攻击力加成%（加算组）,,,25 + layers,,,,,,,,,,,突袭·再部署期间,,,
 raid_speed,alliance,raid,突袭,attackSpeed,攻击速度（加算）,,layers >= 50,50,,,,,,,,,,,突袭 50 层,,,

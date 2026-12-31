@@ -141,13 +141,14 @@ test("three-stead 40% fragile is a standalone team effect", () => {
   assert.match(fragile.modifiers.damageMultipliers[0].source, /脆弱/);
 });
 
-test("three-preci 30% penetration is a standalone team effect for ranged operators", () => {
-  const base = getActiveEffects({});
+test("precision three-person 30% penetration is a condition of the 精准 alliance", () => {
+  const base = getActiveEffects({ alliances: ["preci"], conditions: { "preci.layers": 10 } });
+  assert.equal(base.modifiers.attackPercent, 22);
   assert.equal(base.modifiers.percentPenetration.physical, 0);
   assert.equal(base.modifiers.percentPenetration.arts, 0);
-  const preci = getActiveEffects({ teamEffects: ["threePreci"] });
-  assert.equal(preci.modifiers.percentPenetration.physical, 30);
-  assert.equal(preci.modifiers.percentPenetration.arts, 30);
+  const three = getActiveEffects({ alliances: ["preci"], conditions: { "preci.layers": 10, "preci.three": true } });
+  assert.equal(three.modifiers.percentPenetration.physical, 30);
+  assert.equal(three.modifiers.percentPenetration.arts, 30);
 });
 
 test("victoria, sargon, siracusa, ursus and lethania condition effects apply without extra checkboxes", () => {

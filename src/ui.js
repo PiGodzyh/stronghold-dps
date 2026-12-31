@@ -292,7 +292,7 @@
       .map((item) => {
         const native = selection.isNative(item.id, operator);
         const active = native || state.alliances.includes(item.id);
-        const free = selection.isFree(item.id);
+        const free = selection.isFree(item.id, operator);
         const tag = native ? `${item.activeCount}人 · 自带` : free ? `${item.activeCount}人 · 免转职` : `${item.activeCount}人`;
         const title = native ? `${item.description}（干员自带盟约，不可取消）` : item.description;
         return `
@@ -579,9 +579,6 @@
   function buildConfig() {
     const isPreset = state.operatorId === "degenbrecher";
     const conditions = { ...state.conditions };
-    if (isPreset) {
-      conditions["preci.ranged"] = false;
-    }
     conditions["equip.ultimateHammers"] = state.ultimateHammers;
 
     const effects = rules.getActiveEffects({
@@ -599,7 +596,7 @@
       },
       targetDistance: state.target.distance,
       operator: {
-        isRanged: false
+        isRanged: selection.isRanged(currentOperatorConfig())
       }
     });
 
@@ -724,7 +721,7 @@
     const b = preset.baseAttackBreakdown;
     const bondNames = (op.bonds || []).map((id) => rules.findAlliance(id)?.name || id);
     box.innerHTML = `
-      <div class="summary-head"><strong>${esc(op.name)}</strong><span>${esc(op.className)} · ${esc(op.tier)} · ${esc(bondNames.join(" / "))}</span></div>
+      <div class="summary-head"><strong>${esc(op.name)}</strong><span>${esc(op.className)} · ${esc(op.tier)} · ${esc(op.position || "地面")} · ${esc(bondNames.join(" / "))}</span></div>
       <p class="summary-line"><span>特性</span>${esc(op.trait)}</p>
       <p class="summary-line"><span>当前技能</span>${esc(preset.summary.skill)}</p>
       <p class="summary-line"><span>天赋</span>${esc(preset.summary.talent)}</p>

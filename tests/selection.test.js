@@ -57,3 +57,24 @@ test("switching operator drops old native bonds and carries over transfers", () 
   const backToDegen = selection.switchOperator(toCustom, custom, degen);
   assert.deepEqual(backToDegen, ["kazimierz", "kjerag", "lethania", "yan"]);
 });
+
+test("precision (精准) is free for high-ground operators and transfer for ground operators", () => {
+  const high = { bonds: [], transferSlots: 1, position: "高台" };
+  const ground = { bonds: [], transferSlots: 1, position: "地面" };
+  assert.equal(selection.acquireOf("preci", high), "free");
+  assert.equal(selection.acquireOf("preci", ground), "transfer");
+  assert.equal(selection.isFree("preci", high), true);
+  assert.equal(selection.isFree("preci", ground), false);
+
+  // 地面：精准占用转职名额，再选别的转职盟约时被替换
+  let selected = selection.toggle([], "preci", true, ground);
+  assert.deepEqual(selected, ["preci"]);
+  selected = selection.toggle(selected, "yan", true, ground);
+  assert.deepEqual(selected, ["yan"]);
+
+  // 高台：精准不占名额，和转职盟约同时存在
+  let rangedSelected = selection.toggle([], "preci", true, high);
+  rangedSelected = selection.toggle(rangedSelected, "yan", true, high);
+  rangedSelected = selection.toggle(rangedSelected, "sargon", true, high);
+  assert.deepEqual(rangedSelected, ["preci", "sargon"]);
+});

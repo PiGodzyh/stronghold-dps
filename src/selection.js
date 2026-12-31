@@ -17,8 +17,20 @@
     return bondsOf(operator).includes(id);
   }
 
-  function isFree(id) {
-    return byId[id]?.acquire === "free";
+  function isRanged(operator) {
+    return Boolean(operator) && operator.position === "高台";
+  }
+
+  // acquire: "transfer" | "free" | "ranged"（ranged：高台免转职，地面需要转职）
+  function acquireOf(id, operator) {
+    const item = byId[id];
+    if (!item) return null;
+    if (item.acquire === "ranged") return isRanged(operator) ? "free" : "transfer";
+    return item.acquire;
+  }
+
+  function isFree(id, operator) {
+    return acquireOf(id, operator) === "free";
   }
 
   function transferSlots(operator) {
@@ -27,7 +39,7 @@
   }
 
   function transferSelected(selected, operator) {
-    return (selected || []).filter((id) => byId[id] && !isNative(id, operator) && !isFree(id));
+    return (selected || []).filter((id) => byId[id] && !isNative(id, operator) && !isFree(id, operator));
   }
 
   // 自带盟约始终保留；转职盟约按选择顺序保留最近的 transferSlots 个；免转职盟约不占名额。
@@ -38,10 +50,10 @@
       if (byId[id] && !clean.includes(id)) clean.push(id);
     }
     const limit = transferSlots(operator);
-    const transfers = clean.filter((id) => !native.includes(id) && !isFree(id));
+    const transfers = clean.filter((id) => !native.includes(id) && !isFree(id, operator));
     if (transfers.length <= limit) return clean;
     const keep = new Set(transfers.slice(transfers.length - limit));
-    return clean.filter((id) => native.includes(id) || isFree(id) || keep.has(id));
+    return clean.filter((id) => native.includes(id) || isFree(id, operator) || keep.has(id));
   }
 
   function toggle(selected, id, checked, operator) {
@@ -61,5 +73,5 @@
     return normalize([...bondsOf(newOperator), ...carried], newOperator);
   }
 
-  return { DEFAULT_OPERATOR, isNative, isFree, transferSlots, transferSelected, normalize, toggle, switchOperator };
+  return { DEFAULT_OPERATOR, isNative, isRanged, acquireOf, isFree, transferSlots, transferSelected, normalize, toggle, switchOperator };
 });

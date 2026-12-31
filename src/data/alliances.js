@@ -77,9 +77,9 @@
       description: "攻击力 +(30+1×层数)%（含召唤物）；6 莱塔尼亚且场上有乐部时攻速 +20。"
     },
     {
-      id: "preci", name: "精准", group: "附加", activeCount: 2, acquire: "transfer",
-      conditions: [LAYERS],
-      description: "攻击力 +(10+1.2×层数)%；3 名不同精准：精准和所有远程干员无视 30% 防御与法抗（见「特殊效果 · 三精准（对高台）」）。"
+      id: "preci", name: "精准", group: "附加", activeCount: 2, acquire: "ranged",
+      conditions: [LAYERS, { id: "three", label: "3 名不同精准（无视 30% 防/抗）", type: "checkbox", default: false }],
+      description: "攻击力 +(10+1.2×层数)%；3 名不同精准：精准和所有远程干员无视 30% 防御与法抗。"
     },
     {
       id: "skillful", name: "灵巧", group: "附加", activeCount: 2, acquire: "free",
@@ -113,11 +113,6 @@
       id: "threeSteadFragile",
       name: "三坚守40%脆弱",
       description: "在场 3 名不同【坚守】干员：坚守干员受到伤害时，伤害来源获得持续 5 秒的 40% 脆弱（受到的伤害 +40%）。"
-    },
-    {
-      id: "threePreci",
-      name: "三精准（对高台）",
-      description: "在场 3 名不同【精准】干员：所有远程干员与【精准】干员攻击无视 30% 防御力与法术抗性（高台干员无需转职为精准）。"
     }
   ];
 
@@ -215,9 +210,8 @@
     { id: "lethania_six_speed", owner: "lethania", zone: "attackSpeed", source: "莱塔尼亚 6 人·乐部", when: "six", value: "20" },
     // 精准
     { id: "preci_attack", owner: "preci", zone: "attackPercent", source: "精准", value: "10 + 1.2 * layers" },
-    // 三精准（对高台）：独立于精准盟约，远程/精准干员都可（玩家自行判断是否勾选）
     {
-      id: "threePreci_pen", owner: "threePreci", zone: "percentPenetration",
+      id: "preci_three_pen", owner: "preci", zone: "percentPenetration", when: "three",
       targets: ["physical", "arts"], value: "30"
     },
     // 灵巧

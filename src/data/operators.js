@@ -12,6 +12,7 @@
       english: "Degenbrecher",
       className: "近卫 · 剑豪",
       tier: "Ⅵ阶",
+      position: "地面",
       bonds: ["kazimierz", "kjerag", "lethania"],
       transferSlots: 1,
       trait: "普通攻击连续造成两次伤害",

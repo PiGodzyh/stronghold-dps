@@ -54,7 +54,7 @@ test("zone assignments match the agreed multiplier allocation", () => {
     dualArm_weakpoint: "weakpoint",
     kazimierzFlag_mult: "damageMultiplier",
     threeSteadFragile_mult: "damageMultiplier",
-    threePreci_pen: "percentPenetration",
+    preci_three_pen: "percentPenetration",
     degen_is_cooperate: "damageMultiplier",
     degen_is_solo: "attackPercent",
     degen_talent1_normal: "attackScale",
@@ -87,11 +87,13 @@ test("config tables drive the public rules and operator API", () => {
 test("alliances declare acquire type and operators declare native bonds and transfer slots", () => {
   const ids = new Set(allianceData.alliances.map((item) => item.id));
   for (const alliance of allianceData.alliances) {
-    assert.ok(["transfer", "free"].includes(alliance.acquire), `${alliance.id} acquire`);
+    assert.ok(["transfer", "free", "ranged"].includes(alliance.acquire), `${alliance.id} acquire`);
   }
   assert.equal(allianceData.alliances.find((item) => item.id === "skillful").acquire, "free");
   assert.equal(allianceData.alliances.find((item) => item.id === "sunt").acquire, "free");
+  assert.equal(allianceData.alliances.find((item) => item.id === "preci").acquire, "ranged");
   const degen = operatorData.operators.degenbrecher;
+  assert.equal(degen.position, "地面");
   assert.deepEqual(degen.bonds, ["kazimierz", "kjerag", "lethania"]);
   assert.equal(degen.transferSlots, 1);
   for (const id of degen.bonds) assert.ok(ids.has(id), `unknown native bond ${id}`);
