@@ -39,3 +39,10 @@ test("operator options and equipment slots are driven by operator preset data", 
   assert.ok(ui.includes("renderEquipmentFields"));
   assert.equal(ui.includes('operators.get("degenbrecher")'), false);
 });
+
+test("equipment section exposes a search box that filters every equipment slot", () => {
+  assert.ok(ui.includes('data-equip-search="1"'));
+  assert.ok(ui.includes("refreshEquipmentOptions"));
+  assert.ok(ui.includes("equipmentMatches"));
+  assert.ok(ui.includes("equipmentSearchStatusText"));
+});

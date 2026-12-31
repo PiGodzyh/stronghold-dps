@@ -105,6 +105,7 @@
     teamEffects: {},
     conditions: {},
     equipment: [{ id: "none", tier: "base" }, { id: "none", tier: "base" }],
+    equipmentSearch: "",
     ultimateHammers: 0
   };
 
@@ -435,35 +436,71 @@
     }).join("");
   }
 
-  function equipmentOptionsHtml(selected) {
+  function equipmentMatches(item, query) {
+    if (!query) return true;
+    const haystack = [item.name, item.tierLabel, item.variants.base, item.variants.advanced, item.id]
+      .filter(Boolean).join(" ").toLowerCase();
+    return haystack.includes(query);
+  }
+
+  function equipmentSearchCount(query) {
+    const normalized = String(query || "").trim().toLowerCase();
+    return rules.equipment.filter((item) => item.id !== "none" && equipmentMatches(item, normalized)).length;
+  }
+
+  function equipmentSearchStatusText(query) {
+    const normalized = String(query || "").trim();
+    const total = rules.equipment.filter((item) => item.id !== "none").length;
+    if (!normalized) return `共 ${total} 件装备；输入关键字按名称、品质或效果说明筛选。`;
+    const count = equipmentSearchCount(normalized);
+    return count
+      ? `匹配 ${count} / ${total} 件装备。`
+      : `没有匹配的装备（共 ${total} 件）；清空搜索恢复全部装备。`;
+  }
+
+  function equipmentOptionsHtml(selected, query = "") {
+    const normalized = String(query || "").trim().toLowerCase();
     const options = [];
+    options.push(`<option value="none::base"${selected.id === "none" ? " selected" : ""}>不装备</option>`);
+    let matchedCount = 0;
     rules.equipment.forEach((item) => {
-      if (item.id === "none") {
-        options.push(`<option value="none::base"${selected.id === "none" ? " selected" : ""}>不装备</option>`);
-        return;
-      }
+      if (item.id === "none") return;
+      const isCurrent = selected.id === item.id;
+      const matches = equipmentMatches(item, normalized);
+      if (normalized && !isCurrent && !matches) return;
+      if (matches) matchedCount += 1;
       const tiers = item.fixed ? ["base"] : ["base", "advanced"];
       tiers.forEach((tier) => {
         const value = `${item.id}::${tier}`;
-        const isSelected = selected.id === item.id && (item.fixed || selected.tier === tier);
+        const isSelected = isCurrent && (item.fixed || selected.tier === tier);
         const tierLabel = item.fixed ? "基础&进阶" : tier === "base" ? "基础" : "进阶";
-        options.push(`<option value="${value}"${isSelected ? " selected" : ""}>${esc(item.name)}（${tierLabel}）— ${esc(item.variants[tier])}</option>`);
+        const prefix = normalized && isCurrent && !matches ? "[当前] " : "";
+        options.push(`<option value="${value}"${isSelected ? " selected" : ""}>${prefix}${esc(item.name)}（${tierLabel}）— ${esc(item.variants[tier])}</option>`);
       });
     });
+    if (normalized && matchedCount === 0) {
+      options.push(`<option value="" disabled>没有匹配的装备</option>`);
+    }
     return options.join("");
   }
 
   function equipmentFieldsHtml() {
+    const query = state.equipmentSearch || "";
     const slots = state.equipment.map((item, index) => `
         <div class="field field--wide">
           <label>装备位 ${index + 1}</label>
-          <select data-equip="${index}">${equipmentOptionsHtml(item)}</select>
+          <select data-equip="${index}">${equipmentOptionsHtml(item, query)}</select>
         </div>`).join("");
     return `
       <div class="field-grid">
+        <div class="field field--wide">
+          <label>搜索装备（筛选所有装备位）</label>
+          <input type="search" data-equip-search="1" value="${esc(query)}" placeholder="输入名称或关键词，例如：变形同构体、炎国、重锤、精准、攻速">
+        </div>
         ${slots}
         ${inputHtml("终极维式重锤：场上其他特殊维式重锤种类数", 'data-ultimate="1"', state.ultimateHammers, { min: 0, max: 10, step: 1, wide: true })}
       </div>
+      <p id="equipment-search-status" class="footer-note">${esc(equipmentSearchStatusText(query))}</p>
       <p class="footer-note">组合装备（天马之耀、动能轰击弩、汲取者之镰、驱逐者防暴装备）可直接选择成品；也可分别带组件。装备按基础/进阶品质分别列出。未实现的纯经济/生存效果会列在“未计入效果”。</p>
       <p class="footer-note">转职完全由装备决定：同时装备「变形同构体」与对应装备（如炎国短刀→炎、维式重锤系列→维多利亚、精准狙击镜→精准、奥术法阵→奥术）后，自动获得对应盟约；映射表见 <span class="inline-code">src/data/alliances.js</span> 的 <span class="inline-code">transferMap</span>。装备位数量按干员预设：锏 2 位；大丑普通 4 位、精锐 6 位（可同时转 5 个盟约）。</p>`;
   }
@@ -594,6 +631,18 @@
     const container = document.getElementById("equipment-fields");
     if (!container) return;
     container.innerHTML = equipmentFieldsHtml();
+  }
+
+  function refreshEquipmentOptions() {
+    const query = state.equipmentSearch || "";
+    document.querySelectorAll("select[data-equip]").forEach((select) => {
+      const index = Number(select.dataset.equip);
+      const current = state.equipment[index];
+      if (!current) return;
+      select.innerHTML = equipmentOptionsHtml(current, query);
+    });
+    const status = document.getElementById("equipment-search-status");
+    if (status) status.textContent = equipmentSearchStatusText(query);
   }
 
   function applyControl(element) {
@@ -1027,6 +1076,11 @@
       update();
       return;
     }
+    if (element.dataset.equipSearch !== undefined) {
+      state.equipmentSearch = element.value;
+      refreshEquipmentOptions();
+      return;
+    }
     if (element.dataset.op === "operatorId") {
       if (operators.get(state.operatorId) && previousOperator !== state.operatorId) {
         state.skill = 0;
@@ -1034,6 +1088,7 @@
       }
       syncFreeAlliances(currentOperatorConfig());
       syncEquipmentSlots();
+      state.equipmentSearch = "";
       ensureActiveConditions();
       renderOperatorFields();
       renderEquipmentFields();
@@ -1053,6 +1108,7 @@
       if (previousStatus !== state.presetStatus) {
         applyPresetDefaults(state.presetStatus);
         syncEquipmentSlots();
+        state.equipmentSearch = "";
         ensureActiveConditions();
       }
       renderOperatorFields();
@@ -1092,6 +1148,7 @@
     if (!restored.freeAlliances) restored.freeAlliances = {};
     Object.assign(state, restored);
     delete state.alliances;
+    state.equipmentSearch = "";
     syncEquipmentSlots();
     syncFreeAlliances(currentOperatorConfig());
     ensureActiveConditions();
