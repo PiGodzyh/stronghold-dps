@@ -12,6 +12,8 @@
       attackFlat: 0,
       attackPercent: 0,
       finalDamagePercent: 0,
+      attackMultipliers: [],
+      damageMultipliers: [],
       attackSpeedPercent: 0,
       fixedPenetration: {},
       percentPenetration: {}
@@ -117,7 +119,10 @@
     const modifiers = config.modifiers || emptyModifiers();
     const skillBonus = skill ? Number(config.skillAttackBonus) : 0;
     const attackBeforePercent = Number(config.baseAttack) + Number(modifiers.attackFlat);
-    return attackBeforePercent * (1 + (Number(modifiers.attackPercent) + skillBonus) / 100);
+    const selfMultiplier = 1 + (Number(modifiers.attackPercent) + skillBonus) / 100;
+    const externalMultiplier = (modifiers.attackMultipliers || [])
+      .reduce((product, multiplier) => product * Number(multiplier), 1);
+    return attackBeforePercent * selfMultiplier * externalMultiplier;
   }
 
   function resolveInterval(baseInterval, modifiers) {
@@ -158,10 +163,13 @@
     const skillMultiplier = part.usesSkillMultiplier ? Number(context.skillMultiplier) / 100 : 1;
     const raw = (baseValue * Number(part.multiplier || 0) / 100) * skillMultiplier;
     const mitigated = mitigate(raw, part.damageType, context.config);
+    const modifiers = context.config.modifiers || {};
     const finalDamagePercent = part.ignoreFinalDamage
       ? 0
-      : Number(context.config.modifiers?.finalDamagePercent || 0);
-    const value = mitigated * (1 + finalDamagePercent / 100);
+      : Number(modifiers.finalDamagePercent || 0);
+    const damageMultiplier = (modifiers.damageMultipliers || [])
+      .reduce((product, multiplier) => product * Number(multiplier), 1);
+    const value = mitigated * (1 + finalDamagePercent / 100) * damageMultiplier;
     const probability = Number(part.probability ?? 1);
     return {
       source: part.source || "未命名伤害",
