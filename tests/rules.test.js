@@ -92,3 +92,96 @@ test("passive effects are visible instead of silently ignored", () => {
   assert.equal(effects.extraDamage.length, 0);
   assert.equal(effects.omittedEffects.length, 2);
 });
+
+test("victoria 6-person checkbox is labeled for victoria", () => {
+  const victoria = alliances.find((item) => item.id === "victoria");
+  const six = victoria.conditions.find((item) => item.id === "six");
+  assert.match(six.label, /6 维多利亚/);
+});
+
+test("skillful and sunt are applied by default without extra checkboxes", () => {
+  const skillful = getActiveEffects({
+    alliances: ["skillful"],
+    conditions: { "skillful.layers": 10 }
+  });
+  assert.equal(skillful.modifiers.attackSpeed, 20);
+  const sunt = getActiveEffects({ alliances: ["sunt"] });
+  assert.equal(sunt.modifiers.attackPercent, 30);
+});
+
+test("condition-triggered alliance effects no longer need extra checkboxes", () => {
+  const checkedOut = ["skillful", "sunt", "empty", "solo", "raid"];
+  for (const id of checkedOut) {
+    const alliance = alliances.find((item) => item.id === id);
+    assert.equal(alliance.conditions.some((item) => item.type === "checkbox"), false, `${id} should not expose checkboxes`);
+  }
+  for (const id of ["sargon", "siracusa", "kazimierz", "ursus", "lethania", "preci"]) {
+    const alliance = alliances.find((item) => item.id === id);
+    const ids = alliance.conditions.map((item) => item.id);
+    for (const removed of ["skillActive", "deployActive", "attachActive", "blocking", "hasBand", "ranged"]) {
+      assert.equal(ids.includes(removed), false, `${id}.${removed} should be removed`);
+    }
+  }
+});
+
+test("raid, empty and solo apply their effects by default", () => {
+  const raid = getActiveEffects({
+    alliances: ["raid"],
+    conditions: { "raid.layers": 10 }
+  });
+  assert.equal(raid.modifiers.attackPercent, 35);
+  const empty = getActiveEffects({ alliances: ["empty"] });
+  assert.equal(empty.modifiers.damageMultipliers[0].value, 1.4);
+  const solo = getActiveEffects({ alliances: ["solo"] });
+  assert.equal(solo.modifiers.attackPercent, 60);
+});
+
+test("victoria, sargon, siracusa, ursus and lethania condition effects apply without extra checkboxes", () => {
+  const sargon = getActiveEffects({
+    alliances: ["sargon"],
+    conditions: { "sargon.layers": 10, "sargon.six": true }
+  });
+  assert.equal(sargon.extraDamage.length, 2);
+
+  const siracusa = getActiveEffects({
+    alliances: ["siracusa"],
+    conditions: { "siracusa.layers": 10 }
+  });
+  assert.equal(siracusa.modifiers.attackSpeed, 33);
+
+  const kazimierz = getActiveEffects({
+    alliances: ["kazimierz"],
+    conditions: { "kazimierz.layers": 10, "kazimierz.six": true }
+  });
+  assert.equal(kazimierz.extraDamage.length, 1);
+
+  const ursus = getActiveEffects({
+    alliances: ["ursus"],
+    conditions: { "ursus.layers": 10, "ursus.six": true }
+  });
+  assert.equal(ursus.extraDamage.length, 1);
+
+  const lethania = getActiveEffects({
+    alliances: ["lethania"],
+    conditions: { "lethania.layers": 10, "lethania.six": true }
+  });
+  assert.equal(lethania.modifiers.attackSpeed, 20);
+});
+
+test("kazimierz can directly max deployment stacks", () => {
+  const partial = getActiveEffects({
+    alliances: ["kazimierz"],
+    conditions: { "kazimierz.layers": 10, "kazimierz.deployed": 2 }
+  });
+  assert.equal(partial.modifiers.attackPercent, 40);
+  const maxed = getActiveEffects({
+    alliances: ["kazimierz"],
+    conditions: { "kazimierz.layers": 10, "kazimierz.deployed": 1, "kazimierz.maxed": true }
+  });
+  assert.equal(maxed.modifiers.attackPercent, 60);
+  const capped = getActiveEffects({
+    alliances: ["kazimierz"],
+    conditions: { "kazimierz.layers": 10, "kazimierz.deployed": 99 }
+  });
+  assert.equal(capped.modifiers.attackPercent, 60);
+});

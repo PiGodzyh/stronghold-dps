@@ -79,15 +79,14 @@
       skillAttackCount: 1,
       skillHits: 1,
       skillAttackScale: 100,
-      skillDamageType: "physical",
-      isElite: true
+      skillDamageType: "physical"
     },
     target: {
       defense: 0,
       artsResistance: 0,
       elementalResistance: 0,
       distance: 4,
-      frozen: false,
+      frozen: true,
       paralyzed: false,
       abnormal: false,
       elementalBurst: false
@@ -207,7 +206,6 @@
           ${inputHtml("基础攻击力", 'data-custom="baseAttack"', c.baseAttack, { min: 0, step: "0.1" })}
           ${inputHtml("技能加攻（%，与攻击力百分比加算）", 'data-custom="skillAttackBonus"', c.skillAttackBonus, { min: 0 })}
           ${inputHtml("技能倍率（%，减防前乘算）", 'data-custom="skillAttackMultiplier"', c.skillAttackMultiplier, { min: 0 })}
-          ${selectHtml("被绝技判定为精锐", 'data-custom="isElite"', [{ value: "true", label: "是" }, { value: "false", label: "否" }], String(c.isElite))}
           ${inputHtml("普攻间隔（秒）", 'data-custom="normalInterval"', c.normalInterval, { min: 0.01 })}
           ${inputHtml("技能间隔（秒，可空）", 'data-custom="skillInterval"', c.skillInterval, { min: 0.01 })}
           ${inputHtml("技能时长（秒，可空）", 'data-custom="skillDuration"', c.skillDuration, { min: 0.01 })}
@@ -510,8 +508,7 @@
     }
     if (element.dataset.custom) {
       const key = element.dataset.custom;
-      if (key === "isElite") state.custom[key] = value === "true";
-      else if (element.type === "text") state.custom[key] = value;
+      if (element.type === "text") state.custom[key] = value;
       else if (["normalInterval", "skillInterval", "skillDuration", "skillAttackCount"].includes(key)) state.custom[key] = value === "" ? "" : Number(value);
       else state.custom[key] = Number(value);
       return;
@@ -563,14 +560,8 @@
     const isPreset = state.operatorId === "degenbrecher";
     const conditions = { ...state.conditions };
     if (isPreset) {
-      conditions["sunt.operatorElite"] = state.presetStatus === "elite";
       conditions["preci.ranged"] = false;
-      conditions["empty.member"] = false;
     }
-    ensureConditions("sunt");
-    ensureConditions("preci");
-    ensureConditions("empty");
-    conditions["sunt.operatorElite"] = isPreset ? state.presetStatus === "elite" : Boolean(conditions["sunt.operatorElite"]);
     conditions["equip.ultimateHammers"] = state.ultimateHammers;
 
     const effects = rules.getActiveEffects({
@@ -587,7 +578,6 @@
       },
       targetDistance: state.target.distance,
       operator: {
-        isElite: isPreset ? state.presetStatus === "elite" : state.custom.isElite,
         isRanged: false
       }
     });

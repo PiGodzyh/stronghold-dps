@@ -44,8 +44,7 @@
       activeCount: 3,
       conditions: [
         LAYERS,
-        { ...SIX, label: "6 萨尔贡（流沙）" },
-        { id: "skillActive", label: "技能持续期间（流沙每秒伤害）", type: "checkbox", default: true }
+        { ...SIX, label: "6 萨尔贡（流沙）" }
       ],
       description: "开启技能时萨尔贡攻速 +12（至多 +300），持续 (5+0.22×层数) 秒；6 萨尔贡：流沙每 5 秒 (5000+25×层数) 法伤，技能期间每秒 (1200+8×层数) 法伤。"
     },
@@ -54,7 +53,7 @@
       name: "维多利亚",
       group: "核心",
       activeCount: 3,
-      conditions: [LAYERS, SIX],
+      conditions: [LAYERS, { ...SIX, label: "6 维多利亚（每件装备攻击力 +40% / 进阶 +80%）" }],
       description: "携带装备的维多利亚干员伤害提升至 (125+0.8×层数)%；6 维多利亚：每携带 1 件装备攻击力 +40%，进阶装备 +80%。"
     },
     {
@@ -83,7 +82,6 @@
       activeCount: 3,
       conditions: [
         LAYERS,
-        { id: "deployActive", label: "部署后攻速加成生效", type: "checkbox", default: true },
         { ...SIX, label: "6 叙拉古（真伤概率）" }
       ],
       description: "部署后攻速 +(25+0.8×层数)，持续 (32+0.4×层数) 秒；6 叙拉古：3% 概率造成 (5000+50×层数) 真实伤害（伪随机保底，期望按 1/360.5 计）。"
@@ -96,8 +94,8 @@
       conditions: [
         LAYERS,
         { id: "deployed", label: "本场已部署干员次数", type: "number", min: 0, max: 99, default: 0 },
-        { ...SIX, label: "6 卡西米尔（攻击附真伤）" },
-        { id: "attachActive", label: "技能/部署后 30 秒内（真伤生效）", type: "checkbox", default: true }
+        { id: "maxed", label: "直接叠满（忽略部署次数，按 +(50+1×层数)% 计）", type: "checkbox", default: false },
+        { ...SIX, label: "6 卡西米尔（攻击附真伤）" }
       ],
       description: "每次部署攻击力 +20%（上限 +(50+1×层数)%）；6 卡西米尔：开启技能或部署后 30 秒内攻击附带 55% 攻击力真伤。"
     },
@@ -108,8 +106,7 @@
       activeCount: 3,
       conditions: [
         LAYERS,
-        { ...SIX, label: "6 乌萨斯（阻挡法伤）" },
-        { id: "blocking", label: "阻挡敌人期间", type: "checkbox", default: true }
+        { ...SIX, label: "6 乌萨斯（阻挡法伤）" }
       ],
       description: "攻击力 +(35+0.75×层数)%；6 乌萨斯阻挡时敌人每秒受到 (50+0.25×层数)% 攻击力法伤。"
     },
@@ -128,8 +125,7 @@
       activeCount: 3,
       conditions: [
         LAYERS,
-        { ...SIX, label: "6 莱塔尼亚（乐部攻速）" },
-        { id: "hasBand", label: "场上有「一个乐部」", type: "checkbox", default: false }
+        { ...SIX, label: "6 莱塔尼亚（乐部攻速）" }
       ],
       description: "攻击力 +(30+1×层数)%（含召唤物）；6 莱塔尼亚且场上有乐部时攻速 +20。"
     },
@@ -140,8 +136,7 @@
       activeCount: 2,
       conditions: [
         LAYERS,
-        { id: "three", label: "3 名不同精准（无视 30% 防/抗）", type: "checkbox", default: false },
-        { id: "ranged", label: "当前干员为远程（吃 3 人穿透）", type: "checkbox", default: true }
+        { id: "three", label: "3 名不同精准（无视 30% 防/抗）", type: "checkbox", default: false }
       ],
       description: "攻击力 +(10+1.2×层数)%；3 名不同精准：精准和所有远程干员无视 30% 防御与法抗。"
     },
@@ -158,7 +153,7 @@
       name: "灵巧",
       group: "附加",
       activeCount: 2,
-      conditions: [LAYERS, { id: "inRange", label: "当前干员享受灵巧攻速光环", type: "checkbox", default: true }],
+      conditions: [LAYERS],
       description: "灵巧干员及周围 4 格攻速 +(10+1×层数)。"
     },
     {
@@ -206,10 +201,7 @@
       name: "突袭",
       group: "附加",
       activeCount: 2,
-      conditions: [
-        LAYERS,
-        { id: "active", label: "特殊再部署期间（攻击力生效）", type: "checkbox", default: false }
-      ],
+      conditions: [LAYERS],
       description: "特殊再部署期间攻击力 +(25+1×层数)%；达到 50 层：所有干员攻速 +50。"
     },
     {
@@ -233,10 +225,7 @@
       name: "协防干员",
       group: "附加",
       activeCount: 2,
-      conditions: [
-        { id: "member", label: "当前干员为协防干员", type: "checkbox", default: false },
-        { id: "elite", label: "当前干员为精锐", type: "checkbox", default: false }
-      ],
+      conditions: [],
       description: "协防干员伤害提升至 120%，精锐 140%（独立乘区，不在攻击力加算组）。"
     },
     {
@@ -244,7 +233,7 @@
       name: "独行",
       group: "附加",
       activeCount: 1,
-      conditions: [{ id: "active", label: "满足独行条件（仅 1 名不同名独行）", type: "checkbox", default: false }],
+      conditions: [],
       description: "独行干员攻击力和生命值 +60%。"
     },
     {
@@ -252,10 +241,7 @@
       name: "绝技",
       group: "附加",
       activeCount: 2,
-      conditions: [
-        { id: "two", label: "在场 2 名精锐状态干员", type: "checkbox", default: false },
-        { id: "operatorElite", label: "当前干员为精锐（吃 +30%）", type: "checkbox", default: false }
-      ],
+      conditions: [],
       description: "在场 2 名精锐时，精锐干员攻击力 +30%。"
     },
     {
@@ -478,18 +464,16 @@
           useDamageMultipliers: false,
           note: "无来源环境法伤，按每 5 秒一次折算为每秒"
         });
-        if (read.bool(`${id}.skillActive`, true)) {
-          addExtra(res, {
-            source: "萨尔贡 6 人·流沙（技能期间每秒）",
-            damageType: "arts",
-            base: "flat",
-            flatValue: 1200 + 8 * layers,
-            cadence: "perSecond",
-            skillOnly: true,
-            useDamageMultipliers: false,
-            note: "无来源环境法伤"
-          });
-        }
+        addExtra(res, {
+          source: "萨尔贡 6 人·流沙（技能期间每秒）",
+          damageType: "arts",
+          base: "flat",
+          flatValue: 1200 + 8 * layers,
+          cadence: "perSecond",
+          skillOnly: true,
+          useDamageMultipliers: false,
+          note: "无来源环境法伤"
+        });
       }
       return;
     }
@@ -515,9 +499,7 @@
       return;
     }
     if (id === "siracusa") {
-      if (read.bool(`${id}.deployActive`, true)) {
-        addSpeed(res, "叙拉古·部署后", 25 + 0.8 * layers);
-      }
+      addSpeed(res, "叙拉古·部署后", 25 + 0.8 * layers);
       if (six) {
         addExtra(res, {
           source: "叙拉古 6 人·真伤",
@@ -533,10 +515,12 @@
     }
     if (id === "kazimierz") {
       const deployed = Math.max(0, read.num(`${id}.deployed`, 0));
-      if (deployed > 0) {
+      if (read.bool(`${id}.maxed`, false)) {
+        addAttack(res, "卡西米尔·部署叠加（直接叠满）", 50 + layers);
+      } else if (deployed > 0) {
         addAttack(res, "卡西米尔·部署叠加", Math.min(deployed * 20, 50 + layers));
       }
-      if (six && read.bool(`${id}.attachActive`, true)) {
+      if (six) {
         addExtra(res, {
           source: "卡西米尔 6 人·攻击附真伤",
           damageType: "true",
@@ -549,7 +533,7 @@
     }
     if (id === "ursus") {
       addAttack(res, "乌萨斯", 35 + 0.75 * layers);
-      if (six && read.bool(`${id}.blocking`, target.blocked !== false)) {
+      if (six && target.blocked !== false) {
         addExtra(res, {
           source: "乌萨斯 6 人·阻挡法伤",
           damageType: "arts",
@@ -583,7 +567,7 @@
     }
     if (id === "lethania") {
       addAttack(res, "莱塔尼亚", 30 + layers);
-      if (six && read.bool(`${id}.hasBand`, false)) addSpeed(res, "莱塔尼亚 6 人·乐部", 20);
+      if (six) addSpeed(res, "莱塔尼亚 6 人·乐部", 20);
       return;
     }
     if (id === "preci") {
@@ -595,28 +579,25 @@
       return;
     }
     if (id === "skillful") {
-      if (read.bool(`${id}.inRange`, true)) addSpeed(res, "灵巧", 10 + layers);
+      addSpeed(res, "灵巧", 10 + layers);
       return;
     }
     if (id === "raid") {
-      if (read.bool(`${id}.active`, false)) addAttack(res, "突袭·再部署期间", 25 + layers);
+      addAttack(res, "突袭·再部署期间", 25 + layers);
       if (layers >= 50) addSpeed(res, "突袭 50 层", 50);
       return;
     }
     if (id === "empty") {
-      if (read.bool(`${id}.member`, false)) {
-        addDamageMultiplier(res, "协防干员", read.bool(`${id}.elite`, false) ? 1.4 : 1.2);
-      }
+      addDamageMultiplier(res, "协防干员", 1.4);
+      res.assumptions.push("协防干员：按精锐 140% 计（独立乘区）");
       return;
     }
     if (id === "solo") {
-      if (read.bool(`${id}.active`, false)) addAttack(res, "独行", 60);
+      addAttack(res, "独行", 60);
       return;
     }
     if (id === "sunt") {
-      if (read.bool(`${id}.two`, false) && read.bool(`${id}.operatorElite`, ctx.isElite)) {
-        addAttack(res, "绝技", 30);
-      }
+      addAttack(res, "绝技", 30);
       return;
     }
     if (id === "arcane") {
@@ -699,7 +680,7 @@
         return;
       case "burnHammer": addAttack(res, "灼燃维式重锤", advanced ? 50 : 30); return;
       case "kjeragIce":
-        res.assumptions.push("谢拉格不融冰：概率寒冷可触发谢拉格寒冷/冻结倍率，请在目标状态里勾选“寒冷/冻结”");
+        res.assumptions.push("谢拉格不融冰：概率寒冷可触发谢拉格寒冷/冻结倍率");
         return;
       case "watch":
         res.modifiers.attackSpeedSkillMultiplier *= 0.75;
@@ -808,7 +789,6 @@
       equipCount: equipmentList.length,
       advancedCount: equipmentList.filter((item) => item.tier === "advanced").length,
       allianceCount: selectedAlliances.length,
-      isElite: Boolean(selection.operator?.isElite),
       isRanged: Boolean(selection.operator?.isRanged),
       nameById: Object.fromEntries(alliances.map((item) => [item.id, item.name])),
       itemById: Object.fromEntries(equipment.map((item) => [item.id, item]))
