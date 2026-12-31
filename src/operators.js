@@ -1,101 +1,36 @@
 (function (root, factory) {
-  const api = factory();
-  if (typeof module !== "undefined" && module.exports) {
+  const isNode = typeof module !== "undefined" && module.exports;
+  const api = factory(
+    isNode ? require("./data/expr.js") : root.GarrisonExpr,
+    isNode ? require("./data/effect-engine.js") : root.GarrisonEffectEngine,
+    isNode ? require("./data/operators.js") : root.GarrisonOperatorData
+  );
+  if (isNode) {
     module.exports = api;
   }
   root.GarrisonOperators = api;
-})(typeof window !== "undefined" ? window : globalThis, function () {
+})(typeof window !== "undefined" ? window : globalThis, function (expr, engine, operatorData) {
   const SKILL_LEVEL_LABELS = ["1级", "2级", "3级", "4级", "5级", "6级", "7级", "专一", "专二", "专三"];
-
-  const OPERATORS = {
-    degenbrecher: {
-      id: "degenbrecher",
-      name: "锏",
-      english: "Degenbrecher",
-      className: "近卫 · 剑豪",
-      tier: "Ⅵ阶",
-      bonds: ["卡西米尔", "谢拉格", "莱塔尼亚"],
-      trait: "普通攻击连续造成两次伤害",
-      source: "https://prts.wiki/w/锏",
-      phases: [
-        { maxLevel: 50, min: 255, max: 376 },
-        { maxLevel: 80, min: 376, max: 495 },
-        { maxLevel: 90, min: 495, max: 635 }
-      ],
-      potentialAttack: 23,
-      potentialAttackRank: 4,
-      skills: [
-        {
-          id: 1,
-          name: "纯粹的武力",
-          type: "攻击回复 · 自动触发",
-          multipliers: [160, 165, 170, 175, 180, 185, 190, 200, 210, 220],
-          hits: 2,
-          duration: 1.3,
-          talentGuaranteed: false,
-          summary: "下次攻击对最多 6 名地面敌人造成两次相当于攻击力 220% 的物理伤害（专三）。"
-        },
-        {
-          id: 2,
-          name: "无声的嘲笑",
-          type: "攻击回复 · 手动触发",
-          multipliers: [220, 230, 235, 250, 260, 270, 280, 290, 300, 310],
-          hits: 2,
-          hitsBlocked: 3,
-          duration: 1.3,
-          talentGuaranteed: true,
-          summary: "对前方最多 6 名地面敌人发动 2 次斩击（目标被阻挡时 3 次），天赋发动率提升至 100%，每次 310% 物理伤害（专三）。"
-        },
-        {
-          id: 3,
-          name: "归于宁静",
-          type: "自动回复 · 手动触发",
-          slashes: [150, 160, 170, 180, 190, 195, 200, 210, 220, 235],
-          final: [300, 300, 300, 300, 300, 300, 300, 310, 320, 330],
-          slashHits: 10,
-          duration: 5,
-          talentGuaranteed: true,
-          summary: "总计 10 次斩击（每次 235%）后追加一次 330% 物理伤害（专三），天赋发动率提升至 100%。"
-        }
-      ],
-      modules: {
-        X: {
-          name: "“过往的注脚”",
-          attack: [35, 44, 50],
-          traitText: "技能造成的伤害提升 10%",
-          talent1Scale: [null, 165, 170]
-        },
-        Y: {
-          name: "新合同",
-          attack: [50, 67, 80],
-          traitText: "攻击时无视敌人 70 点防御力",
-          attackPercent: [null, 5, 8],
-          talent2Pen: [null, 30, 33]
-        }
-      },
-      presets: {
-        normal: { label: "普通（精二1级 / 技能4 / 无模组）", elite: 2, level: 1, skillLevel: 4, module: "none", moduleLevel: 0 },
-        elite: { label: "精锐（精二60级 / 技能7 / 模组Y3）", elite: 2, level: 60, skillLevel: 7, module: "Y", moduleLevel: 3 }
-      },
-      selfOwned: [
-        { value: "none", tier: "一档", label: "一档 · 精英0 Lv.1（未精一）— 无属性加成", attackPercent: 0 },
-        { value: "e1", tier: "二档", label: "二档 · 精英1 Lv.1（精一即可）— 攻击/防御 +5%", attackPercent: 5 },
-        { value: "e2", tier: "三档", label: "三档 · 精英2 Lv.1（精二即可）— 攻击 +10%，防御/生命 +5%", attackPercent: 10 },
-        { value: "max", tier: "四档", label: "四档 · 精英2 Lv.60（精二60级）— 攻击/防御/生命 +10%", attackPercent: 10 }
-      ],
-      notes: [
-        "卫戍协议固定养成：普通为精二1级 / 技能4 / 无模组；精锐为精二60级 / 技能7 / 模组Y3。信赖固定 0%。",
-        "普通/精锐是卫戍协议预设状态；精英化、等级、技能等级、模组、潜能可在下方单独改动。",
-        "卫戍协议潜能以自持有为准；潜能2 第一天赋 +5%，潜能4 攻击力 +23，潜能5 第二天赋 +5%。"
-      ]
-    }
-  };
+  const OPERATORS = operatorData.operators;
+  const operatorEffects = operatorData.effects;
+  const effectsByOwner = engine.indexByOwner(operatorEffects);
 
   function interpolate(phase, level) {
     const maxLevel = phase.maxLevel;
     const lv = Math.min(maxLevel, Math.max(1, Math.round(Number(level) || 1)));
     if (maxLevel <= 1) return phase.min;
     return Math.round(phase.min + (phase.max - phase.min) * (lv - 1) / (maxLevel - 1));
+  }
+
+  function baseAttackMul(operatorId, context) {
+    const rows = effectsByOwner.get(operatorId) || [];
+    let mul = 1;
+    for (const row of rows) {
+      if (row.zone !== "baseAttackMul") continue;
+      if (row.when !== undefined && !expr.evaluate(row.when, context)) continue;
+      mul *= Number(expr.evaluate(row.value, context));
+    }
+    return mul;
   }
 
   function baseStats(operatorId, options) {
@@ -112,7 +47,7 @@
     const moduleAttack = module && moduleLevel > 0 ? module.attack[moduleLevel - 1] || 0 : 0;
     const rawBase = leveled + potentialAttack + moduleAttack;
     const selfOwned = op.selfOwned.find((item) => item.value === (options.selfOwned || "none")) || op.selfOwned[0];
-    const baseAttack = rawBase * (1 + selfOwned.attackPercent / 100);
+    const baseAttack = rawBase * baseAttackMul(operatorId, { selfOwnedPercent: selfOwned.attackPercent });
     return {
       baseAttack,
       leveled,
@@ -168,34 +103,49 @@
     const targetTrembling = options.targetTrembling !== false;
     const module = op.modules[merged.module];
     const moduleLevel = merged.moduleLevel;
-    const attackPercent = module && module.attackPercent ? module.attackPercent[Math.max(0, moduleLevel - 1)] || 0 : 0;
-    const fixedPenPhysical = merged.module === "Y" && moduleLevel > 0 ? 70 : 0;
-    const skillDamageMultiplier = merged.module === "X" && moduleLevel > 0 ? 1.1 : 1;
+    const moduleYAttackPercent = module && module.attackPercent ? module.attackPercent[Math.max(0, moduleLevel - 1)] || 0 : 0;
     const guaranteed = Boolean(skill.talentGuaranteed);
-    const expectedNormalScale = (0.9 + 0.1 * talents.talent1Scale / 100) * 100;
-    const guaranteedScale = talents.talent1Scale;
-    const defIgnore = talents.talent2Pen;
     const trembleApplies = guaranteed || targetTrembling;
-    const penPercent = trembleApplies ? defIgnore : 0.1 * defIgnore;
 
-    let normalParts = [{ multiplier: 100, hits: 2, attackScale: expectedNormalScale, source: "普攻连击" }];
+    // 锏的天赋 / 模组 / 局外练度乘区由 src/data/operators.js 的效果表决定
+    const opEffects = engine.applyRows(engine.emptyEffects(), effectsByOwner.get(operatorId), {
+      talent1Scale: talents.talent1Scale,
+      talent2Pen: talents.talent2Pen,
+      skillGuaranteed: guaranteed,
+      trembleApplies,
+      module: merged.module,
+      moduleLevel,
+      moduleYAttackPercent,
+      selfOwnedPercent: stats.selfOwnedPercent
+    });
+    const normalScale = Number((opEffects.modifiers.attackScale.normal * 100).toFixed(6));
+    const skillScale = Number((opEffects.modifiers.attackScale.skill * 100).toFixed(6));
+    const attackPercent = opEffects.modifiers.attackPercent;
+    const fixedPenPhysical = opEffects.modifiers.fixedPenetration.physical;
+    const penPercent = opEffects.modifiers.percentPenetration.physical;
+    const skillDamageMultipliers = opEffects.modifiers.skillDamageMultipliers;
+    const defIgnore = talents.talent2Pen;
+    const expectedNormalScale = normalScale;
+    const guaranteedScale = skillScale;
+
+    let normalParts = [{ multiplier: 100, hits: 2, attackScale: normalScale, source: "普攻连击" }];
     let skillParts;
     let skillHits;
     if (skill.id === 1) {
       const multiplier = skill.multipliers[skillIndex];
-      skillParts = [{ multiplier, hits: 2, attackScale: expectedNormalScale, source: "纯粹的武力" }];
+      skillParts = [{ multiplier, hits: 2, attackScale: normalScale, source: "纯粹的武力" }];
       skillHits = 2;
     } else if (skill.id === 2) {
       const multiplier = skill.multipliers[skillIndex];
       const hits = targetBlocked ? skill.hitsBlocked : skill.hits;
-      skillParts = [{ multiplier, hits, attackScale: guaranteedScale, source: "无声的嘲笑" }];
+      skillParts = [{ multiplier, hits, attackScale: skillScale, source: "无声的嘲笑" }];
       skillHits = hits;
     } else {
       const slash = skill.slashes[skillIndex];
       const final = skill.final[skillIndex];
       skillParts = [
-        { multiplier: slash, hits: skill.slashHits, attackScale: guaranteedScale, source: "连斩" },
-        { multiplier: final, hits: 1, attackScale: guaranteedScale, source: "收尾" }
+        { multiplier: slash, hits: skill.slashHits, attackScale: skillScale, source: "连斩" },
+        { multiplier: final, hits: 1, attackScale: skillScale, source: "收尾" }
       ];
       skillHits = skill.slashHits + 1;
     }
@@ -209,7 +159,7 @@
     const normalModifiers = { ...baseModifier, damageMultipliers: [] };
     const skillModifiers = {
       ...baseModifier,
-      damageMultipliers: skillDamageMultiplier !== 1 ? [{ source: "模组X·技能伤害 +10%", value: skillDamageMultiplier }] : []
+      damageMultipliers: skillDamageMultipliers.map((item) => ({ ...item }))
     };
 
     const assumptions = [...op.notes];
@@ -265,6 +215,7 @@
   return {
     OPERATORS,
     SKILL_LEVEL_LABELS,
+    effects: operatorEffects,
     list: () => Object.values(OPERATORS),
     get: (id) => OPERATORS[id] || null,
     baseStats,

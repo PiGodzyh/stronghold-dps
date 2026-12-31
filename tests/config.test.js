@@ -1,0 +1,80 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const zones = require("../src/data/zones.js");
+const expr = require("../src/data/expr.js");
+const allianceData = require("../src/data/alliances.js");
+const equipmentData = require("../src/data/equipment.js");
+const operatorData = require("../src/data/operators.js");
+const rules = require("../src/rules.js");
+const operators = require("../src/operators.js");
+
+const allRows = [...allianceData.effects, ...equipmentData.effects, ...operatorData.effects];
+
+test("every effect row declares a known zone and an existing owner", () => {
+  const owners = new Set([
+    ...allianceData.alliances.map((item) => item.id),
+    ...equipmentData.equipment.map((item) => item.id),
+    ...Object.keys(operatorData.operators)
+  ]);
+  const ids = new Set();
+  for (const row of allRows) {
+    assert.ok(zones.has(row.zone), `unknown zone ${row.zone} (${row.id})`);
+    assert.ok(owners.has(row.owner), `unknown owner ${row.owner} (${row.id})`);
+    assert.ok(row.id && !ids.has(row.id), `duplicate effect id ${row.id}`);
+    ids.add(row.id);
+  }
+});
+
+test("every alliance and equipment item is either modeled or marked omitted", () => {
+  const effectOwners = new Set([...allianceData.effects, ...equipmentData.effects].map((row) => row.owner));
+  for (const alliance of allianceData.alliances) {
+    assert.ok(effectOwners.has(alliance.id) || alliance.omittedReason, `alliance ${alliance.id} has no effects`);
+  }
+  for (const item of equipmentData.equipment) {
+    if (item.id === "none") continue;
+    assert.ok(effectOwners.has(item.id) || item.omittedReason, `equipment ${item.id} has no effects`);
+  }
+});
+
+test("zone assignments match the agreed multiplier allocation", () => {
+  const byId = Object.fromEntries(allRows.map((row) => [row.id, row]));
+  const expected = {
+    yan_attack: "attackPercent",
+    kjerag_frozen: "damageMultiplier",
+    victoria_damage: "damageMultiplier",
+    victoria_six_attack: "attackPercent",
+    egir_devour: "additionalAttack",
+    scope_mult: "damageMultiplier",
+    arcane_extra: "extraDamage",
+    arcane_shred: "resistanceReduction",
+    boneKnife_extra: "extraDamage",
+    crossbow_scale: "attackScale",
+    watch_interval: "intervalMultiplier",
+    dualArm_weakpoint: "weakpoint",
+    kazimierzFlag_mult: "damageMultiplier",
+    degen_talent1_normal: "attackScale",
+    degen_talent2_pen: "percentPenetration",
+    degen_module_x: "skillDamageMultiplier",
+    degen_module_y_pen: "fixedPenetration",
+    degen_self_owned: "baseAttackMul"
+  };
+  for (const [id, zone] of Object.entries(expected)) {
+    assert.equal(byId[id]?.zone, zone, `zone of ${id}`);
+  }
+});
+
+test("expression evaluator handles priorities, ternary, functions and comparisons", () => {
+  assert.equal(expr.evaluate("23 + 0.9 * layers", { layers: 10 }), 32);
+  assert.equal(expr.evaluate("min(max(0, x), 30 + 0.05 * layers)", { x: 99, layers: 20 }), 31);
+  assert.equal(expr.evaluate("target.frozen ? (135 + layers) / 100 : 1.25", { target: { frozen: true }, layers: 100 }), 2.35);
+  assert.equal(expr.evaluate("six && equipCount > 0", { six: true, equipCount: 2 }), true);
+  assert.equal(expr.evaluate("module === 'X' && moduleLevel > 0", { module: "Y", moduleLevel: 3 }), false);
+  assert.equal(expr.interpolate("按 (135+{layers})% = {round(value * 100)}%", { layers: 0, value: 1.35 }), "按 (135+0)% = 135%");
+});
+
+test("config tables drive the public rules and operator API", () => {
+  assert.equal(rules.alliances, allianceData.alliances);
+  assert.equal(rules.equipment, equipmentData.equipment);
+  assert.equal(rules.effects.length, allianceData.effects.length + equipmentData.effects.length);
+  assert.equal(operators.OPERATORS.degenbrecher, operatorData.operators.degenbrecher);
+});

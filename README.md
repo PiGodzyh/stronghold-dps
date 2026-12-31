@@ -21,6 +21,27 @@ GitHub Pages：<https://pigodzyh.github.io/stronghold-dps/>
 - **附加伤害体系**：奥术、伊比利亚骨刺刀、卡西米尔 6 人真伤、天马之耀真伤、乌萨斯/萨尔贡/伊比利亚周期伤害等按“每次主伤害 / 每次攻击 / 每秒”单独结算；不吃技能倍率，默认吃盟约与装备的伤害提高乘区。
 - **弱点伤害**：自动比较物理与法术理论伤害，取更高者。
 
+## 配置表与乘区分配
+
+所有“效果 → 乘区”的分配集中在 `src/data/`，新增或调整效果时只改配置表，不用改计算逻辑：
+
+- `src/data/zones.js`：乘区字典（`attackPercent` 攻击力%加算组、`additionalAttack` 附加攻击力、`attackScale` 攻击力倍率、`damageMultiplier` 抗性后伤害提高、`extraDamage` 额外/周期伤害、`attackSpeed` 攻速等）。
+- `src/data/alliances.js`：26 个盟约的来源信息 + 效果行。
+- `src/data/equipment.js`：71 件装备的来源信息 + 效果行（纯功能装备用 `omittedReason` 标记）。
+- `src/data/operators.js`：干员数据（锏）+ 天赋/模组/局外练度效果行。
+- `src/data/expr.js`：公式字符串求值器（支持 `+ - * /`、三元、比较、`min/max/round`，以及 `{...}` 模板插值），不依赖 `eval`。
+- `src/data/effect-engine.js`：把效果行按 `zone` 累加进 `emptyEffects()` 的通用累加器。
+- `src/rules.js` / `src/operators.js`：只负责组装上下文（层数、装备件数、目标状态等）并调用累加器。
+
+一行效果长这样：
+
+```js
+{ id: "kjerag_frozen", owner: "kjerag", zone: "damageMultiplier", source: "谢拉格·寒冷/冻结",
+  when: "target.frozen", value: "(135 + layers) / 100" }
+```
+
+`id` 全局唯一，`owner` 对应盟约 / 装备 / 干员 id，`when` 是条件表达式（缺省总成立），`value` 是数值或公式字符串；`extraDamage` 行再用 `damageType / base / flatValue / multiplier / cadence / probability / hits / skillOnly / useDamageMultipliers` 等字段描述。运行 `node tools/export-effects-csv.cjs` 可把全部 87 行导出到 `docs/effects.csv` 方便表格查看。
+
 ## Boss 预设（终极模拟）
 
 - `src/bosses.js` 内置终极模拟（`mode_multi_abyss`）全部 16 名领袖：第 14 回合终局领袖 10 名 + 第 15 回合隐秘核心 6 名，默认选中「假想敌：胄」。
@@ -50,17 +71,20 @@ GitHub Pages：<https://pigodzyh.github.io/stronghold-dps/>
 node --test tests/*.test.js
 ```
 
-当前 39 个测试，覆盖公式顺序、减伤保底、负法抗、穿透、多段、概率期望、DPS、攻速 clamp、锏预设、四档局外练度、主要盟约/装备规则、盟约默认条件、Boss 预设数据与界面字段约束。
+当前 44 个测试，覆盖公式顺序、减伤保底、负法抗、穿透、多段、概率期望、DPS、攻速 clamp、锏预设、四档局外练度、主要盟约/装备规则、盟约默认条件、Boss 预设数据、界面字段约束、配置表乘区分配与表达式求值器。
 
 ## 目录
 
 - `index.html`：页面入口
 - `src/calculator.js`：纯函数计算核心
-- `src/rules.js`：盟约与装备规则
+- `src/data/`：乘区字典、盟约/装备/干员效果表、表达式求值器与通用累加器
+- `src/rules.js`：读取配置表的盟约与装备解释器
 - `src/bosses.js`：终极模拟 Boss 配置
-- `src/operators.js`：干员预设数据与构建逻辑
+- `src/operators.js`：读取配置表的干员预设构建逻辑
 - `src/ui.js`：页面交互
 - `src/styles.css`：页面样式
+- `tools/export-effects-csv.cjs`：把效果表导出成 `docs/effects.csv`
+- `docs/effects.csv`：导出后的乘区分配表
 - `tests/`：Node 自动测试与手算样例
 - `.github/workflows/pages.yml`：GitHub Pages 部署
 
