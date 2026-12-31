@@ -21,6 +21,13 @@ GitHub Pages：<https://pigodzyh.github.io/stronghold-dps/>
 - **附加伤害体系**：奥术、伊比利亚骨刺刀、卡西米尔 6 人真伤、天马之耀真伤、乌萨斯/萨尔贡/伊比利亚周期伤害等按“每次主伤害 / 每次攻击 / 每秒”单独结算；不吃技能倍率，默认吃盟约与装备的伤害提高乘区。
 - **弱点伤害**：自动比较物理与法术理论伤害，取更高者。
 
+## Boss 预设（终极模拟）
+
+- `src/bosses.js` 内置终极模拟（`mode_multi_abyss`）全部 16 名领袖：第 14 回合终局领袖 10 名 + 第 15 回合隐秘核心 6 名，默认选中「假想敌：胄」。
+- 生命值取 `activity_table.json`（V3_1_1，1.0.2 / 12 月 23 日调整后）的 `bossInfoDict.bloodDataDict.mode_multi_abyss`；防御力、法术抗性取 `enemy_database.json` 与关卡 `enemyDbRefs.overwrittenData`（如昆图斯法抗 40、萨米防御 500 / 法抗 35）。
+- 选择 Boss 会自动带入目标防御/法抗/元素抗性，并在结果里给出 Boss 生命值、按平 A / 技能期 DPS 的击杀时间参考，以及单次 300,000 伤害上限提示。
+- 回合数成长：PRTS 只给出 12 月 23 日「提升第 5~15 回合敌人生命值 / 第 7~15 回合攻击力…」的定性说明，没有数值表；客户端数据也没有独立回合倍率（PRTS 沙盒说明每回合增益由服务器下发）。Boss 预设里的生命值已经是终极模拟终局/隐秘核心回合的最终值，防御与法抗不随回合变化。
+
 ## 已实现
 
 - 干员预设：**锏**（Ⅵ阶，普通 = 精二 1 级 / 技能 4 / 无模组；精锐 = 精二 60 级 / 技能 7 / 模组 Y3；信赖固定 0%）。
@@ -30,6 +37,7 @@ GitHub Pages：<https://pigodzyh.github.io/stronghold-dps/>
 - 装备 0–2 件，支持基础/进阶品质与组合装备成品。
 - 自定义干员：手填基础攻击力、技能加攻、技能倍率、命中、间隔、时长、攻击力倍率、伤害类型。
 - 输出：最终攻击力拆解、主伤害 DPH、额外/周期伤害明细、平 A DPS、技能期 DPS、假设与未计入效果。
+- Boss 预设：终极模拟 16 名领袖，自动带入防御/法抗，显示生命值与击杀时间参考。
 
 ## 使用
 
@@ -41,13 +49,14 @@ GitHub Pages：<https://pigodzyh.github.io/stronghold-dps/>
 node --test tests/*.test.js
 ```
 
-当前 26 个测试，覆盖公式顺序、减伤保底、负法抗、穿透、多段、概率期望、DPS、攻速 clamp、锏预设、四档局外练度与主要盟约/装备规则。
+当前 31 个测试，覆盖公式顺序、减伤保底、负法抗、穿透、多段、概率期望、DPS、攻速 clamp、锏预设、四档局外练度、主要盟约/装备规则与 Boss 预设数据。
 
 ## 目录
 
 - `index.html`：页面入口
 - `src/calculator.js`：纯函数计算核心
 - `src/rules.js`：盟约与装备规则
+- `src/bosses.js`：终极模拟 Boss 配置
 - `src/operators.js`：干员预设数据与构建逻辑
 - `src/ui.js`：页面交互
 - `src/styles.css`：页面样式
@@ -59,4 +68,6 @@ node --test tests/*.test.js
 - <https://prts.wiki/w/卫戍协议·规程/PRTS盟约记录/盟约报告>
 - <https://prts.wiki/w/卫戍协议·规程/PRTS盟约记录/装备数据库>
 - <https://prts.wiki/w/卫戍协议/帮助v2>
+- <https://prts.wiki/w/卫戍协议·规程/PRTS盟约记录/敌方资料>
+- <https://prts.wiki/w/游戏数据基础>
 - <https://prts.wiki/w/锏>

@@ -2,6 +2,7 @@
   const calculator = root.GarrisonCalculator;
   const rules = root.GarrisonRules;
   const operators = root.GarrisonOperators;
+  const bosses = root.GarrisonBosses;
   const app = document.getElementById("app");
   const numberFormat = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 });
   const pctFormat = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 1 });
@@ -52,6 +53,7 @@
 
   const state = {
     operatorId: "degenbrecher",
+    bossId: "boss_1",
     presetStatus: "elite",
     skill: 3,
     skillLevel: 7,
@@ -121,6 +123,53 @@
   }
 
   state.alliances.forEach(ensureConditions);
+
+  const defaultBoss = bosses.get(state.bossId);
+  if (defaultBoss) {
+    state.target.defense = defaultBoss.defense;
+    state.target.artsResistance = defaultBoss.artsResistance;
+    state.target.elementalResistance = defaultBoss.elementalResistance;
+  }
+
+  function bossOptionsHtml() {
+    const option = (boss) => `<option value="${esc(boss.id)}"${state.bossId === boss.id ? " selected" : ""}>${esc(boss.name)} · ${format(boss.hp)} HP · 防御 ${format(boss.defense)} / 法抗 ${formatPct(boss.artsResistance)}%</option>`;
+    const normal = bosses.list().filter((boss) => !boss.hidden);
+    const hidden = bosses.list().filter((boss) => boss.hidden);
+    return `
+      <option value="custom"${state.bossId === "custom" ? " selected" : ""}>手动输入（不使用 Boss 预设）</option>
+      <optgroup label="终极模拟 · 第 14 回合（终局领袖）">${normal.map(option).join("")}</optgroup>
+      <optgroup label="终极模拟 · 第 15 回合（隐秘核心）">${hidden.map(option).join("")}</optgroup>`;
+  }
+
+  function bossSummaryHtml() {
+    const boss = bosses.get(state.bossId);
+    if (!boss) {
+      return `<p class="hint">当前手动输入目标防御/法抗，不显示 Boss 血量与击杀参考。</p>`;
+    }
+    const notes = [
+      `终极模拟 · 第 ${boss.round} 回合${boss.hidden ? " · 隐秘核心" : ""}`,
+      `领袖单次伤害上限 ${format(bosses.LEADER_DAMAGE_CAP)}，单次超过则该次伤害不生效`,
+      ...boss.notes
+    ];
+    return `
+      <div class="summary-box">
+        <div class="summary-head"><strong>${esc(boss.name)}</strong><span>${esc(boss.enemyId)}</span></div>
+        <p class="summary-line"><span>生命值</span>${format(boss.hp)}</p>
+        <p class="summary-line"><span>防御 / 法抗</span>${format(boss.defense)} / ${formatPct(boss.artsResistance)}%</p>
+        <p class="summary-foot">${notes.map(esc).join("；")}。</p>
+      </div>`;
+  }
+
+  function renderBossSummary() {
+    const box = document.getElementById("boss-summary");
+    if (box) box.innerHTML = bossSummaryHtml();
+  }
+
+  function syncTargetInputs() {
+    document.querySelectorAll("[data-target]").forEach((input) => {
+      input.value = state.target[input.dataset.target];
+    });
+  }
 
   function selectHtml(label, attrs, options, value, wide = false) {
     return `
@@ -321,6 +370,13 @@
               <p class="section-kicker">02 / TARGET</p>
               <h2>目标数据</h2>
               <div class="field-grid">
+                <div class="field field--wide">
+                  <label>Boss 预设（终极模拟）</label>
+                  <select data-boss="bossId">${bossOptionsHtml()}</select>
+                </div>
+              </div>
+              <div id="boss-summary">${bossSummaryHtml()}</div>
+              <div class="field-grid">
                 ${inputHtml("目标防御力", 'data-target="defense"', state.target.defense, { min: 0 })}
                 ${inputHtml("目标法术抗性（%）", 'data-target="artsResistance"', state.target.artsResistance, { min: 0, max: 100 })}
                 ${inputHtml("目标元素抗性（%）", 'data-target="elementalResistance"', state.target.elementalResistance, { min: 0, max: 100 })}
@@ -421,6 +477,16 @@
 
   function applyControl(element) {
     const value = element.type === "checkbox" ? element.checked : element.value;
+    if (element.dataset.boss !== undefined) {
+      state.bossId = value;
+      const boss = bosses.get(value);
+      if (boss) {
+        state.target.defense = boss.defense;
+        state.target.artsResistance = boss.artsResistance;
+        state.target.elementalResistance = boss.elementalResistance;
+      }
+      return;
+    }
     if (element.dataset.alliance) {
       const id = element.dataset.alliance;
       if (element.checked) {
@@ -728,6 +794,32 @@
       </div>`;
   }
 
+  function renderBossReference(result) {
+    const boss = bosses.get(state.bossId);
+    if (!boss) return "";
+    const ttkFor = (dps) => (dps && dps > 0 ? `${format(boss.hp / dps)} 秒` : "—");
+    const overCap = [];
+    for (const part of result.skill.main.parts) {
+      if (part.value > bosses.LEADER_DAMAGE_CAP) overCap.push(`${part.source} ${format(part.value)}`);
+    }
+    for (const part of result.skill.extras.parts) {
+      if (part.expected > bosses.LEADER_DAMAGE_CAP) overCap.push(`${part.source} ${format(part.expected)}`);
+    }
+    return `
+      <div class="result-block">
+        <h3>Boss 击杀参考 <span class="tag">终极模拟 · 第 ${boss.round} 回合${boss.hidden ? " · 隐秘核心" : ""}</span></h3>
+        <p class="footer-note">${esc(boss.name)}（${esc(boss.enemyId)}） · 生命 ${format(boss.hp)} · 防御 ${format(boss.defense)} · 法抗 ${formatPct(boss.artsResistance)}%</p>
+        <div class="result-grid result-grid--4">
+          <div class="metric metric--main"><span class="label">Boss 生命值</span><strong>${format(boss.hp)}</strong></div>
+          <div class="metric"><span class="label">平 A DPS 击杀时间</span><strong>${ttkFor(result.normal.dps)}</strong></div>
+          <div class="metric metric--warn"><span class="label">技能期 DPS 击杀时间</span><strong>${ttkFor(result.skill.dps)}</strong></div>
+          <div class="metric"><span class="label">单次伤害上限</span><strong>${format(bosses.LEADER_DAMAGE_CAP)}</strong></div>
+        </div>
+        ${boss.notes.length ? `<p class="footer-note">特殊机制：${boss.notes.map(esc).join("；")}。</p>` : ""}
+        ${overCap.length ? `<div class="notice notice--danger"><strong>触发单次伤害上限</strong>技能状态下 ${overCap.map(esc).join("、")} 超过 ${format(bosses.LEADER_DAMAGE_CAP)}，按游戏规则该次伤害不生效。此处仅提示，未截断上方计算结果。</div>` : `<p class="footer-note">Boss 单次伤害上限 ${format(bosses.LEADER_DAMAGE_CAP)}；单次超过该值时本次伤害不生效。</p>`}
+      </div>`;
+  }
+
   function renderResults(result) {
     const container = document.getElementById("result-content");
     if (!result.valid) {
@@ -767,6 +859,8 @@
           <small>技能倍率：${config.normalMainParts || config.skillMainParts ? "见下表各段" : `${formatPct(config.skillAttackMultiplier)}%`}</small>
         </div>
       </div>
+
+      ${renderBossReference(result)}
 
       <div class="source-grid">
         <div class="source-box">
@@ -816,6 +910,12 @@
     const previousStatus = state.presetStatus;
     applyControl(element);
 
+    if (element.dataset.boss !== undefined) {
+      syncTargetInputs();
+      renderBossSummary();
+      update();
+      return;
+    }
     if (element.dataset.alliance !== undefined) {
       renderAllianceList();
       renderConditionFields();
