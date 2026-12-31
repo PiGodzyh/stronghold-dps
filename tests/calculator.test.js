@@ -321,3 +321,40 @@ test("operator trait flags isCooperate / isSolo in operator config drive preset 
     op.isSolo = false;
   }
 });
+
+test("acrbot preset uses 作战能力 base attack multiplier and preset-specific equipment slots", () => {
+  const normal = operators.buildPreset("acrbot", {
+    presetStatus: "normal", skill: 1, skillLevel: 4, module: "none", moduleLevel: 0, potential: 1
+  });
+  assert.ok(Math.abs(normal.baseAttack - 691 * 1.6) < 1e-9);
+  assert.equal(normal.skillAttackBonus, 160);
+  assert.equal(normal.normalInterval, 1.6);
+  assert.equal(normal.skillInterval, 1);
+  assert.equal(normal.equipmentSlots, 4);
+  assert.equal(normal.modifiers.damageMultipliers.find((item) => item.source === "协防干员").value, 1.2);
+
+  const elite = operators.buildPreset("acrbot", {
+    presetStatus: "elite", skill: 1, skillLevel: 7, module: "X", moduleLevel: 1, potential: 1
+  });
+  assert.equal(Math.round(691 + (887 - 691) * 59 / 89), 821);
+  assert.ok(Math.abs(elite.baseAttack - (821 + 30) * 2.2) < 1e-9);
+  assert.equal(elite.skillAttackBonus, 190);
+  assert.equal(elite.equipmentSlots, 6);
+  assert.equal(elite.modifiers.damageMultipliers.find((item) => item.source === "协防干员").value, 1.4);
+  assert.equal(elite.assumptions.some((text) => text.includes("荒蛮之心")), true);
+  assert.equal(elite.assumptions.some((text) => text.includes("作战能力")), true);
+
+  const boosted = operators.buildPreset("acrbot", {
+    presetStatus: "elite", skill: 1, skillLevel: 7, module: "X", moduleLevel: 1, potential: 1, selfOwned: "e2"
+  });
+  assert.ok(Math.abs(boosted.baseAttack - (821 + 30) * 2.2 * 1.10) < 1e-9);
+
+  const result = calculate({
+    ...elite,
+    target: { defense: 0, artsResistance: 0, elementalResistance: 0 }
+  });
+  assert.equal(result.valid, true);
+  assert.ok(Math.abs(result.normal.dps - result.normal.dph / 1.6) < 1e-9);
+  assert.ok(Math.abs(result.skill.dps - result.skill.dph / 1) < 1e-9);
+  assert.ok(Math.abs(result.skill.dph - result.normal.dph * 2.9) < 1e-6);
+});

@@ -146,7 +146,49 @@
     state.freeAlliances = next;
   }
 
+  function currentPreset() {
+    const op = operators.get(state.operatorId);
+    if (!op) return null;
+    return op.presets[state.presetStatus] || op.presets.elite;
+  }
+
+  function equipmentSlotCount() {
+    const preset = currentPreset();
+    const count = preset && Number(preset.equipmentSlots);
+    return Number.isFinite(count) && count > 0 ? count : 2;
+  }
+
+  function syncEquipmentSlots() {
+    const count = equipmentSlotCount();
+    const current = Array.isArray(state.equipment) ? state.equipment : [];
+    const next = [];
+    for (let index = 0; index < count; index += 1) {
+      next.push(current[index] || { id: "none", tier: "base" });
+    }
+    state.equipment = next;
+  }
+
+  function presetBuildOptions() {
+    const op = operators.get(state.operatorId);
+    if (!op) return null;
+    const presetState = op.presets[state.presetStatus] || op.presets.elite;
+    return {
+      presetStatus: state.presetStatus,
+      skill: state.skill,
+      skillLevel: presetState.skillLevel,
+      module: state.module,
+      moduleLevel: presetState.moduleLevel,
+      potential: state.potential,
+      elite: presetState.elite,
+      level: presetState.level,
+      selfOwned: state.selfOwned,
+      targetBlocked: state.targetBlocked,
+      targetTrembling: state.targetTrembling
+    };
+  }
+
   syncFreeAlliances(currentOperatorConfig());
+  syncEquipmentSlots();
   ensureActiveConditions();
   for (const item of rules.teamEffects || []) state.teamEffects[item.id] = false;
 
@@ -223,10 +265,17 @@
     return Object.entries(DAMAGE_TYPE_LABELS).map(([value, label]) => ({ value, label: `${label}伤害` }));
   }
 
+  function operatorPresetOptionsHtml() {
+    return [
+      ...operators.list().map((item) => ({ value: item.id, label: `${item.name} · ${item.tier}预设` })),
+      { value: "custom", label: "自定义干员" }
+    ];
+  }
+
   function operatorFieldsHtml() {
+    const operatorOptions = operatorPresetOptionsHtml();
     if (state.operatorId === "custom") {
       const c = state.custom;
-      const operatorOptions = [{ value: "degenbrecher", label: "锏（Ⅵ阶预设）" }, { value: "custom", label: "自定义干员" }];
       return `
         <div class="field-grid">
           ${selectHtml("干员预设", 'data-op="operatorId"', operatorOptions, state.operatorId, true)}
@@ -245,15 +294,11 @@
           ${selectHtml("普攻伤害类型", 'data-custom="normalDamageType"', damageTypeOptions(), c.normalDamageType)}
           ${selectHtml("技能伤害类型", 'data-custom="skillDamageType"', damageTypeOptions(), c.skillDamageType)}
         </div>
-        <p class="footer-note">自定义干员走同一套乘区：技能加攻加入攻击力加算组，技能倍率在减防/减抗前生效；盟约与装备自动叠加。</p>`;
+        <p class="footer-note">自定义干员走同一套乘区：技能加攻加入攻击力加算组，技能倍率在减防/减抗前生效；盟约与装备自动叠加；装备位默认 2 个。</p>`;
     }
 
     const op = operators.get(state.operatorId);
     const preset = op.presets[state.presetStatus] || op.presets.elite;
-    const operatorOptions = [
-      { value: "degenbrecher", label: "锏（Ⅵ阶预设）" },
-      { value: "custom", label: "自定义干员" }
-    ];
     const presetOptions = [
       { value: "normal", label: op.presets.normal.label },
       { value: "elite", label: op.presets.elite.label }
@@ -261,23 +306,17 @@
     const skillOptions = op.skills.map((skill) => ({ value: skill.id, label: `S${skill.id} ${skill.name}` }));
     const moduleOptions = [
       { value: "none", label: "无模组" },
-      { value: "X", label: `X「${op.modules.X.name}」` },
-      { value: "Y", label: `Y「${op.modules.Y.name}」` }
+      ...Object.entries(op.modules || {}).map(([key, module]) => ({ value: key, label: `${key}「${module.name}」` }))
     ];
-    const potentialOptions = [1, 2, 3, 4, 5, 6].map((value) => ({ value, label: `潜能 ${value}` }));
-    const skill = op.skills.find((item) => item.id === Number(state.skill)) || op.skills[2];
-    const fixedBuild = `${["精英0", "精英1", "精英2"][preset.elite]} Lv.${preset.level} · 技能 ${preset.skillLevel} 级 · ${preset.moduleLevel > 0 ? `模组等级 ${preset.moduleLevel}` : "无模组"}`;
-
-    return `
-      <div class="field-grid">
-        ${selectHtml("干员预设", 'data-op="operatorId"', operatorOptions, state.operatorId, true)}
-        ${selectHtml("预设状态", 'data-op="presetStatus"', presetOptions, state.presetStatus, true)}
-        ${selectHtml("技能", 'data-op="skill"', skillOptions, state.skill)}
-        ${preset.moduleLevel > 0 ? selectHtml("模组", 'data-op="module"', moduleOptions, state.module) : ""}
-        ${selectHtml("潜能", 'data-op="potential"', potentialOptions, state.potential)}
-        ${selectHtml("局外练度档位", 'data-op="selfOwned"', op.selfOwned.map((item) => ({ value: item.value, label: item.label })), state.selfOwned, true)}
-      </div>
-      <p class="footer-note">当前模拟固定养成：${esc(fixedBuild)}（由预设状态决定，不可编辑）；信赖固定 0%。局外练度按实际养成状态选择档位：一档精英0 Lv.1、二档精英1 Lv.1、三档精英2 Lv.1、四档精英2 Lv.60；本计算器只用攻击力一列（0% / +5% / +10% / +10%）。</p>
+    const maxPotential = op.maxPotential || 6;
+    const potentialOptions = Array.from({ length: maxPotential }, (_, index) => ({ value: index + 1, label: `潜能 ${index + 1}` }));
+    const skill = op.skills.find((item) => item.id === Number(state.skill)) || op.skills[op.skills.length - 1];
+    const slotText = preset.equipmentSlots ? ` · ${preset.equipmentSlots} 装备位` : "";
+    const fixedBuild = `${["精英0", "精英1", "精英2"][preset.elite]} Lv.${preset.level} · 技能 ${preset.skillLevel} 级 · ${preset.moduleLevel > 0 ? `模组等级 ${preset.moduleLevel}` : "无模组"}${slotText}`;
+    const potentialField = maxPotential > 1
+      ? selectHtml("潜能", 'data-op="potential"', potentialOptions, state.potential)
+      : `<div class="field"><label>潜能</label><input type="text" value="无法提升" disabled></div>`;
+    const traitChecks = op.id === "degenbrecher" ? `
       <div class="check-grid" style="margin-top: 10px">
         <label class="check-row">
           <input type="checkbox" data-op="targetBlocked"${state.targetBlocked ? " checked" : ""}>
@@ -287,9 +326,25 @@
           <input type="checkbox" data-op="targetTrembling"${state.targetTrembling ? " checked" : ""}>
           <span class="check-copy"><strong>目标已处于战栗</strong><small>锏的第二天赋：攻击战栗目标无视防御；S2/S3 100% 触发</small></span>
         </label>
+      </div>` : "";
+
+    return `
+      <div class="field-grid">
+        ${selectHtml("干员预设", 'data-op="operatorId"', operatorOptions, state.operatorId, true)}
+        ${selectHtml("预设状态", 'data-op="presetStatus"', presetOptions, state.presetStatus, true)}
+        ${selectHtml("技能", 'data-op="skill"', skillOptions, state.skill)}
+        ${preset.moduleLevel > 0 ? selectHtml("模组", 'data-op="module"', moduleOptions, state.module) : ""}
+        ${potentialField}
+        ${selectHtml("局外练度档位", 'data-op="selfOwned"', op.selfOwned.map((item) => ({ value: item.value, label: item.label })), state.selfOwned, true)}
       </div>
+      <p class="footer-note">当前模拟固定养成：${esc(fixedBuild)}（由预设状态决定，不可编辑）；信赖固定 0%。局外练度按实际养成状态选择档位：一档精英0 Lv.1、二档精英1 Lv.1、三档精英2 Lv.1、四档精英2 Lv.60；本计算器只用攻击力一列（0% / +5% / +10% / +10%）。</p>
+      ${traitChecks}
       <div id="operator-summary" class="summary-box"></div>
-      <p class="footer-note">${esc(skill.type)}。${esc(op.notes[0])}</p>`;
+      <p class="footer-note">${esc(skill.type)}。${esc(skillSummary(op, skill, preset.skillLevel))}</p>`;
+  }
+
+  function skillSummary(op, skill, skillLevel) {
+    return operators.skillSummary(op, skill, skillLevel);
   }
 
   function specialEffectsHtml() {
@@ -399,20 +454,18 @@
   }
 
   function equipmentFieldsHtml() {
+    const slots = state.equipment.map((item, index) => `
+        <div class="field field--wide">
+          <label>装备位 ${index + 1}</label>
+          <select data-equip="${index}">${equipmentOptionsHtml(item)}</select>
+        </div>`).join("");
     return `
       <div class="field-grid">
-        <div class="field field--wide">
-          <label>装备位 1</label>
-          <select data-equip="0">${equipmentOptionsHtml(state.equipment[0])}</select>
-        </div>
-        <div class="field field--wide">
-          <label>装备位 2</label>
-          <select data-equip="1">${equipmentOptionsHtml(state.equipment[1])}</select>
-        </div>
+        ${slots}
         ${inputHtml("终极维式重锤：场上其他特殊维式重锤种类数", 'data-ultimate="1"', state.ultimateHammers, { min: 0, max: 10, step: 1, wide: true })}
       </div>
       <p class="footer-note">组合装备（天马之耀、动能轰击弩、汲取者之镰、驱逐者防暴装备）可直接选择成品；也可分别带组件。装备按基础/进阶品质分别列出。未实现的纯经济/生存效果会列在“未计入效果”。</p>
-      <p class="footer-note">转职：同时装备「变形同构体」与对应装备（如炎国短刀→炎、维式重锤系列→维多利亚、精准狙击镜→精准、奥术法阵→奥术）后，自动获得对应盟约；映射表见 <span class="inline-code">src/data/alliances.js</span> 的 <span class="inline-code">transferMap</span>。</p>`;
+      <p class="footer-note">转职完全由装备决定：同时装备「变形同构体」与对应装备（如炎国短刀→炎、维式重锤系列→维多利亚、精准狙击镜→精准、奥术法阵→奥术）后，自动获得对应盟约；映射表见 <span class="inline-code">src/data/alliances.js</span> 的 <span class="inline-code">transferMap</span>。装备位数量按干员预设：锏 2 位；大丑普通 4 位、精锐 6 位（可同时转 5 个盟约）。</p>`;
   }
 
   function renderShell() {
@@ -478,7 +531,7 @@
 
             <section class="panel">
               <p class="section-kicker">05 / EQUIPMENT</p>
-              <h2>装备（0–2 件）</h2>
+              <h2 id="equipment-heading">装备（0–${equipmentSlotCount()} 件）</h2>
               <div id="equipment-fields">${equipmentFieldsHtml()}</div>
             </section>
 
@@ -505,9 +558,16 @@
   }
 
   function applyPresetDefaults(status) {
-    const op = operators.get("degenbrecher");
+    const op = operators.get(state.operatorId);
+    if (!op) return;
     const preset = op.presets[status] || op.presets.elite;
     state.module = preset.module;
+    if (!op.skills.some((item) => item.id === Number(state.skill))) {
+      const fallback = op.skills[op.skills.length - 1] || op.skills[0];
+      state.skill = fallback ? fallback.id : 1;
+    }
+    const maxPotential = op.maxPotential || 6;
+    state.potential = Math.min(maxPotential, Math.max(1, Number(state.potential) || 1));
   }
 
   function renderOperatorFields() {
@@ -526,6 +586,14 @@
     const container = document.getElementById("alliance-list");
     if (!container) return;
     container.innerHTML = allianceListHtml();
+  }
+
+  function renderEquipmentFields() {
+    const heading = document.getElementById("equipment-heading");
+    if (heading) heading.textContent = `装备（0–${equipmentSlotCount()} 件）`;
+    const container = document.getElementById("equipment-fields");
+    if (!container) return;
+    container.innerHTML = equipmentFieldsHtml();
   }
 
   function applyControl(element) {
@@ -614,7 +682,7 @@
   }
 
   function buildConfig() {
-    const isPreset = state.operatorId === "degenbrecher";
+    const isPreset = Boolean(operators.get(state.operatorId));
     const operator = currentOperatorConfig();
     const transfers = selection.deriveTransfers(state.equipment, operator);
     const conditions = { ...state.conditions };
@@ -669,25 +737,15 @@
     const omittedEffects = [...effects.omittedEffects];
 
     if (isPreset) {
-      const op = operators.get("degenbrecher");
-      const presetState = op.presets[state.presetStatus] || op.presets.elite;
-      const preset = operators.buildPreset("degenbrecher", {
-        presetStatus: state.presetStatus,
-        skill: state.skill,
-        skillLevel: presetState.skillLevel,
-        module: state.module,
-        moduleLevel: presetState.moduleLevel,
-        potential: state.potential,
-        elite: presetState.elite,
-        level: presetState.level,
-        selfOwned: state.selfOwned,
-        targetBlocked: state.targetBlocked,
-        targetTrembling: state.targetTrembling
-      });
+      const preset = operators.buildPreset(state.operatorId, presetBuildOptions());
+      const presetBaseMultipliers = (preset.modifiers?.damageMultipliers || []).map((item) => ({ ...item }));
+      const mergedModifiers = presetBaseMultipliers.length
+        ? { ...modifiers, damageMultipliers: [...modifiers.damageMultipliers, ...presetBaseMultipliers] }
+        : modifiers;
       return {
         ...preset,
         target,
-        modifiers,
+        modifiers: mergedModifiers,
         stateModifiers: mergeStateModifiers(effects.stateModifiers, preset.stateModifiers),
         extraDamage: effects.extraDamage,
         assumptions: [...preset.assumptions, ...assumptions],
@@ -696,7 +754,7 @@
           attackSources: effects.attackSources,
           additionalSources: effects.additionalSources,
           speedSources: effects.speedSources,
-          damageMultiplierSources: effects.damageMultiplierSources,
+          damageMultiplierSources: [...effects.damageMultiplierSources, ...presetBaseMultipliers],
           resistanceReduction: effects.modifiers.resistanceReduction
         }
       };
@@ -735,37 +793,33 @@
     };
   }
 
+  function bondLabel(id) {
+    return (rules.findAlliance(id) || {}).name || ({ emptyShip: "协防干员" })[id] || id;
+  }
+
   function renderOperatorSummary() {
     const box = document.getElementById("operator-summary");
     if (!box) return;
     if (state.operatorId === "custom") {
-      box.innerHTML = `<p class="hint">自定义干员：三项目标数值为「基础攻击力 / 技能加攻% / 技能倍率%」；盟约与装备仍自动叠加。</p>`;
+      box.innerHTML = `<p class="hint">自定义干员：三项目标数值为「基础攻击力 / 技能加攻% / 技能倍率%」；盟约与装备仍自动叠加；装备位默认 2 个。</p>`;
       return;
     }
-    const op = operators.get("degenbrecher");
-    const presetState = op.presets[state.presetStatus] || op.presets.elite;
-    const preset = operators.buildPreset("degenbrecher", {
-      presetStatus: state.presetStatus,
-      skill: state.skill,
-      skillLevel: presetState.skillLevel,
-      module: state.module,
-      moduleLevel: presetState.moduleLevel,
-      potential: state.potential,
-      elite: presetState.elite,
-      level: presetState.level,
-      selfOwned: state.selfOwned,
-      targetBlocked: state.targetBlocked,
-      targetTrembling: state.targetTrembling
-    });
+    const op = operators.get(state.operatorId);
+    if (!op) return;
+    const preset = operators.buildPreset(state.operatorId, presetBuildOptions());
     const b = preset.baseAttackBreakdown;
-    const bondNames = (op.bonds || []).map((id) => rules.findAlliance(id)?.name || id);
+    const bondNames = (op.bonds || []).map(bondLabel);
+    const factors = (b.baseAttackFactors || [])
+      .filter((item) => Math.abs(item.value - 1) > 1e-9)
+      .map((item) => ` → ${esc(item.source)} ×${Number(item.value).toFixed(2)}`)
+      .join("");
     box.innerHTML = `
       <div class="summary-head"><strong>${esc(op.name)}</strong><span>${esc(op.className)} · ${esc(op.tier)} · ${esc(op.position || "地面")} · ${esc(bondNames.join(" / "))}</span></div>
       <p class="summary-line"><span>特性</span>${esc(op.trait)}</p>
       <p class="summary-line"><span>当前技能</span>${esc(preset.summary.skill)}</p>
       <p class="summary-line"><span>天赋</span>${esc(preset.summary.talent)}</p>
       <p class="summary-line"><span>模组</span>${esc(preset.summary.module)}</p>
-      <p class="summary-foot">基础攻击力 ${format(b.leveled)}（${esc(["精英0", "精英1", "精英2"][b.elite])} ${b.level}级）+ 潜能 ${format(b.potentialAttack)} + 模组 ${format(b.moduleAttack)}${b.selfOwnedPercent ? ` → 局外练度 ×${(1 + b.selfOwnedPercent / 100).toFixed(2)}` : ""} = <strong>${format(preset.baseAttack)}</strong></p>`;
+      <p class="summary-foot">基础攻击力 ${format(b.leveled)}（${esc(["精英0", "精英1", "精英2"][b.elite])} ${b.level}级）+ 潜能 ${format(b.potentialAttack)} + 模组 ${format(b.moduleAttack)}${factors} = <strong>${format(preset.baseAttack)}</strong></p>`;
   }
 
   function listOrEmpty(items, emptyText) {
@@ -826,7 +880,7 @@
     const isSkill = stateKey === "skill";
     const intervalLabel = isSkill && config.skillDuration ? `技能时长 ${format(config.skillDuration)} 秒` : `攻击间隔 ${format(stateResult.interval)} 秒`;
     const dpsLabel = isSkill ? "技能期 DPS" : "平 A DPS";
-    const dphLabel = isSkill ? "单次技能总伤" : "每轮普攻 DPH";
+    const dphLabel = isSkill ? (config.skillDuration ? "单次技能总伤" : "技能期单次伤害") : "每轮普攻 DPH";
     return `
       <div class="result-block">
         <h3>${esc(title)} <span class="tag">${esc(intervalLabel)}</span></h3>
@@ -974,12 +1028,15 @@
       return;
     }
     if (element.dataset.op === "operatorId") {
-      syncFreeAlliances(currentOperatorConfig());
-      ensureActiveConditions();
-      if (state.operatorId === "degenbrecher" && previousOperator !== "degenbrecher") {
+      if (operators.get(state.operatorId) && previousOperator !== state.operatorId) {
+        state.skill = 0;
         applyPresetDefaults(state.presetStatus);
       }
+      syncFreeAlliances(currentOperatorConfig());
+      syncEquipmentSlots();
+      ensureActiveConditions();
       renderOperatorFields();
+      renderEquipmentFields();
       renderAllianceList();
       renderConditionFields();
       update();
@@ -993,8 +1050,15 @@
       return;
     }
     if (element.dataset.op === "presetStatus") {
-      if (previousStatus !== state.presetStatus) applyPresetDefaults(state.presetStatus);
+      if (previousStatus !== state.presetStatus) {
+        applyPresetDefaults(state.presetStatus);
+        syncEquipmentSlots();
+        ensureActiveConditions();
+      }
       renderOperatorFields();
+      renderEquipmentFields();
+      renderAllianceList();
+      renderConditionFields();
       update();
       return;
     }
@@ -1028,6 +1092,7 @@
     if (!restored.freeAlliances) restored.freeAlliances = {};
     Object.assign(state, restored);
     delete state.alliances;
+    syncEquipmentSlots();
     syncFreeAlliances(currentOperatorConfig());
     ensureActiveConditions();
     state.teamEffects = {

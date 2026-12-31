@@ -68,7 +68,10 @@ test("zone assignments match the agreed multiplier allocation", () => {
     degen_talent2_pen: "percentPenetration",
     degen_module_x: "skillDamageMultiplier",
     degen_module_y_pen: "fixedPenetration",
-    degen_self_owned: "baseAttackMul"
+    degen_self_owned: "baseAttackMul",
+    acrbot_is_cooperate: "damageMultiplier",
+    acrbot_garrison: "baseAttackMul",
+    acrbot_self_owned: "baseAttackMul"
   };
   for (const [id, zone] of Object.entries(expected)) {
     assert.equal(byId[id]?.zone, zone, `zone of ${id}`);
@@ -91,7 +94,7 @@ test("config tables drive the public rules and operator API", () => {
   assert.equal(operators.OPERATORS.degenbrecher, operatorData.operators.degenbrecher);
 });
 
-test("alliances declare acquire type and operators declare native bonds and transfer slots", () => {
+test("alliances declare acquire type and operators declare bonds, cooperation flags and preset slots", () => {
   const ids = new Set(allianceData.alliances.map((item) => item.id));
   for (const alliance of allianceData.alliances) {
     assert.ok(["transfer", "free", "ranged"].includes(alliance.acquire), `${alliance.id} acquire`);
@@ -104,6 +107,16 @@ test("alliances declare acquire type and operators declare native bonds and tran
   assert.deepEqual(degen.bonds, ["kazimierz", "kjerag", "lethania"]);
   assert.equal("transferSlots" in degen, false);
   for (const id of degen.bonds) assert.ok(ids.has(id), `unknown native bond ${id}`);
+
+  const acrbot = operatorData.operators.acrbot;
+  assert.equal(acrbot.position, "地面");
+  assert.equal(acrbot.isCooperate, true);
+  assert.equal(acrbot.isSolo, false);
+  assert.equal(acrbot.maxPotential, 1);
+  assert.deepEqual(acrbot.bonds, ["emptyShip"]);
+  assert.equal(acrbot.presets.normal.equipmentSlots, 4);
+  assert.equal(acrbot.presets.elite.equipmentSlots, 6);
+  assert.equal(acrbot.presets.elite.moduleLevel, 1);
 });
 
 test("transfer map covers every transfer-required alliance and references known equipment", () => {

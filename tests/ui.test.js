@@ -31,3 +31,11 @@ test("alliances are automatic and only free/team effects are checkboxes", () => 
   assert.ok(ui.includes("selection.deriveTransfers"));
   assert.equal(ui.includes("selection.toggle("), false);
 });
+
+test("operator options and equipment slots are driven by operator preset data", () => {
+  assert.ok(ui.includes("operators.list()"));
+  assert.ok(ui.includes("equipmentSlotCount"));
+  assert.ok(ui.includes("syncEquipmentSlots"));
+  assert.ok(ui.includes("renderEquipmentFields"));
+  assert.equal(ui.includes('operators.get("degenbrecher")'), false);
+});

@@ -107,3 +107,20 @@ test("derived alliance list feeds the rules engine together with equipment effec
   assert.equal(effects.attackSources.find((item) => item.source.includes("炎国短刀")).value, 50);
   assert.equal(effects.speedSources.find((item) => item.source === "灵巧").value, 20);
 });
+
+test("acrbot elite has 6 equipment slots and can derive five transfers from one shapeshifter", () => {
+  const acrbot = operatorData.operators.acrbot;
+  assert.equal(acrbot.isCooperate, true);
+  assert.ok(acrbot.bonds.includes("emptyShip"));
+  assert.equal(acrbot.presets.normal.equipmentSlots, 4);
+  assert.equal(acrbot.presets.elite.equipmentSlots, 6);
+  const gear = eq("shapeshifter", "yanKnife", "sargonTea", "agorBlade", "boneKnife", "arcaneArray");
+  assert.equal(gear.length, 6);
+  const derived = selection.deriveTransfers(gear, acrbot);
+  assert.deepEqual(derived.ids, ["yan", "sargon", "egir", "iberia", "arcane"]);
+  assert.deepEqual(derived.notes, []);
+  assert.deepEqual(
+    selection.activeAlliances(acrbot, gear, []),
+    ["yan", "sargon", "egir", "iberia", "arcane"]
+  );
+});
