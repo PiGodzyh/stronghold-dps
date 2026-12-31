@@ -559,17 +559,17 @@
 
           <div class="column">
             <section class="panel">
-              <p class="section-kicker">04 / ALLIANCES</p>
-              <h2>盟约</h2>
-              <div id="alliance-list">${allianceListHtml()}</div>
-              <p class="footer-note">盟约不再手动勾选：干员自带盟约自动生效，转职盟约由装备组合自动推导；灵巧、绝技、高台精准与特殊效果一起列在下方单独勾选。</p>
-              <div id="condition-fields" class="condition-list">${conditionFieldsHtml()}</div>
+              <p class="section-kicker">04 / EQUIPMENT</p>
+              <h2 id="equipment-heading">装备（0–${equipmentSlotCount()} 件）</h2>
+              <div id="equipment-fields">${equipmentFieldsHtml()}</div>
             </section>
 
             <section class="panel">
-              <p class="section-kicker">05 / EQUIPMENT</p>
-              <h2 id="equipment-heading">装备（0–${equipmentSlotCount()} 件）</h2>
-              <div id="equipment-fields">${equipmentFieldsHtml()}</div>
+              <p class="section-kicker">05 / ALLIANCES</p>
+              <h2>盟约</h2>
+              <div id="alliance-list">${allianceListHtml()}</div>
+              <p class="footer-note">盟约不再手动勾选：干员自带盟约自动生效，转职盟约由装备组合自动推导；灵巧、绝技、高台精准与特殊效果一起列在本节「特殊效果 / 免转职盟约」中单独勾选。</p>
+              <div id="condition-fields" class="condition-list">${conditionFieldsHtml()}</div>
             </section>
 
             <section class="panel">
