@@ -68,7 +68,7 @@
     { id: "dice", name: "投机骰子", tierLabel: "Ⅴ阶", variants: { base: "销毁，替换 1 个指令", advanced: "销毁，替换 1 个指令" }, fixed: true },
     { id: "pegasusSpear", name: "天马之枪", tierLabel: "Ⅵ阶", variants: { base: "攻击力 +50%（与天马之盔合成天马之耀）", advanced: "攻击力 +50%" }, fixed: true },
     { id: "hrDoc", name: "人事部文档", tierLabel: "Ⅵ阶", variants: { base: "销毁，最大可部署人数变为 9", advanced: "销毁，最大可部署人数变为 9" }, fixed: true },
-    { id: "shapeshifter", name: "变形同构体", tierLabel: "Ⅵ阶", variants: { base: "获得额外盟约（不自动计入）", advanced: "获得额外盟约（不自动计入）" }, fixed: true },
+    { id: "shapeshifter", name: "变形同构体", tierLabel: "Ⅵ阶", variants: { base: "与另一件可转职装备同时装备时，获得其对应盟约", advanced: "与另一件可转职装备同时装备时，获得其对应盟约" }, fixed: true },
     { id: "kineticAccelerator", name: "动能加速器", tierLabel: "Ⅵ阶", variants: { base: "每次攻击攻速 +2，最高 60 层（满层 +120）", advanced: "每次攻击攻速 +2，最高 60 层（满层 +120）" }, fixed: true },
     { id: "heart", name: "汲取者之心", tierLabel: "Ⅵ阶", variants: { base: "攻击力 +30%，攻速 +30", advanced: "攻击力 +30%，攻速 +30" }, fixed: true },
     { id: "ultimateHammer", name: "终极维式重锤", tierLabel: "Ⅵ阶", variants: { base: "每有一种场上特殊维式重锤攻击力 +20%", advanced: "每有一种场上特殊维式重锤攻击力 +20%" }, fixed: true },
@@ -85,12 +85,11 @@
     "arcaneArray", "raidGrenade", "piggyBank", "multiSupplement", "deposit", "unretreatShield",
     "pager", "buzzer", "camo", "shieldDrone", "m3Armor", "lethaniaDrum",
     "promoTicket", "beak", "beacon", "mimic", "doctorProjection", "pegasusHelmet", "hrRecord",
-    "unretreatField", "riotGas", "dice", "hrDoc", "shapeshifter", "guardSystem"
+    "unretreatField", "riotGas", "dice", "hrDoc", "guardSystem"
   ];
 
   for (const item of equipment) {
-    if (item.id === "shapeshifter") item.omittedReason = "额外盟约需手动勾选对应盟约";
-    else if (PASSIVE_IDS.includes(item.id)) item.omittedReason = "不影响单次 DPH/DPS";
+    if (PASSIVE_IDS.includes(item.id)) item.omittedReason = "不影响单次 DPH/DPS";
   }
 
   // 一行 = 一个“来源 → 乘区”的效果分配；公式为字符串表达式（见 src/data/expr.js）。

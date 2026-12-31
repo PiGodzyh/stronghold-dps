@@ -246,5 +246,32 @@
     }
   ];
 
-  return { LAYERS, SIX, alliances, teamEffects, effects };
+  // 转职（变形同构体）：同时装备“变形同构体”和下列任一装备时，装备者视为对应盟约成员。
+  // 来源：PRTS 装备数据库「变形同构体 → 额外盟约对应关系」（2026-12-22）。
+  // 未收录：坚守盾牌→坚守、不屈弹射器→不屈、迅捷作战粮→迅捷、聚合急救箱→聚合（不加伤害）；
+  // 灵巧涡轮手套→灵巧（灵巧本身免转职，在特殊效果中勾选）。
+  const transferCatalystId = "shapeshifter";
+  const transferMap = [
+    { equipment: "yanKnife", alliance: "yan" },
+    { equipment: "hammer", alliance: "victoria" },
+    { equipment: "trembleHammer", alliance: "victoria" },
+    { equipment: "solidHammer", alliance: "victoria" },
+    { equipment: "fastHammer", alliance: "victoria" },
+    { equipment: "burnHammer", alliance: "victoria" },
+    { equipment: "electricHammer", alliance: "victoria" },
+    { equipment: "ultimateHammer", alliance: "victoria" },
+    { equipment: "agorBlade", alliance: "egir" },
+    { equipment: "sargonTea", alliance: "sargon" },
+    { equipment: "boneKnife", alliance: "iberia" },
+    { equipment: "lethaniaDrum", alliance: "lethania" },
+    { equipment: "kjeragIce", alliance: "kjerag" },
+    { equipment: "ursusBreather", alliance: "ursus" },
+    { equipment: "kazimierzFlag", alliance: "kazimierz" },
+    { equipment: "siracusaSuit", alliance: "siracusa" },
+    { equipment: "scope", alliance: "preci" },
+    { equipment: "raidGrenade", alliance: "raid" },
+    { equipment: "arcaneArray", alliance: "arcane" }
+  ];
+
+  return { LAYERS, SIX, alliances, teamEffects, effects, transferCatalystId, transferMap };
 });

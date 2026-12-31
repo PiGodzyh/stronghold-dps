@@ -22,8 +22,12 @@ test("boss defense, resistance and hp are read-only summary values", () => {
   assert.ok(ui.includes("元素抗性"));
 });
 
-test("alliance storage locks native bonds and exposes team effect checkboxes", () => {
+test("alliances are automatic and only free/team effects are checkboxes", () => {
   assert.equal(ui.includes('data-optrait='), false);
+  assert.equal(ui.includes('data-alliance='), false);
+  assert.ok(ui.includes('data-freealliance='));
   assert.ok(ui.includes('data-teameffect='));
-  assert.ok(ui.includes('selection.toggle'));
+  assert.ok(ui.includes("selection.activeAlliances"));
+  assert.ok(ui.includes("selection.deriveTransfers"));
+  assert.equal(ui.includes("selection.toggle("), false);
 });

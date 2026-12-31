@@ -208,13 +208,9 @@ select:focus {
   border-radius: 9px;
   background: #0c1421;
   padding: 7px 8px;
-  cursor: pointer;
+  cursor: default;
   color: var(--text);
   font-size: 13px;
-}
-
-.alliance-chip:hover {
-  border-color: var(--accent);
 }
 
 .alliance-chip.is-active {
@@ -223,12 +219,12 @@ select:focus {
 }
 
 .alliance-chip.is-native {
-  cursor: default;
   border-style: dashed;
 }
 
-.alliance-chip.is-native input {
-  cursor: default;
+.alliance-chip.is-transfer {
+  border-color: var(--good);
+  background: rgba(101, 214, 163, 0.12);
 }
 
 .alliance-chip input {

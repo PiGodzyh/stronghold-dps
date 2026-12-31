@@ -28,12 +28,19 @@ test("every effect row declares a known zone and an existing owner", () => {
 
 test("every alliance and equipment item is either modeled or marked omitted", () => {
   const effectOwners = new Set([...allianceData.effects, ...equipmentData.effects].map((row) => row.owner));
+  const transferEquipment = new Set([
+    allianceData.transferCatalystId,
+    ...allianceData.transferMap.map((row) => row.equipment)
+  ]);
   for (const alliance of allianceData.alliances) {
     assert.ok(effectOwners.has(alliance.id) || alliance.omittedReason, `alliance ${alliance.id} has no effects`);
   }
   for (const item of equipmentData.equipment) {
     if (item.id === "none") continue;
-    assert.ok(effectOwners.has(item.id) || item.omittedReason, `equipment ${item.id} has no effects`);
+    assert.ok(
+      effectOwners.has(item.id) || item.omittedReason || transferEquipment.has(item.id),
+      `equipment ${item.id} has no effects`
+    );
   }
 });
 
@@ -97,4 +104,23 @@ test("alliances declare acquire type and operators declare native bonds and tran
   assert.deepEqual(degen.bonds, ["kazimierz", "kjerag", "lethania"]);
   assert.equal(degen.transferSlots, 1);
   for (const id of degen.bonds) assert.ok(ids.has(id), `unknown native bond ${id}`);
+});
+
+test("transfer map covers every transfer-required alliance and references known equipment", () => {
+  const equipmentIds = new Set(equipmentData.equipment.map((item) => item.id));
+  const allianceIds = new Set(allianceData.alliances.map((item) => item.id));
+  assert.ok(equipmentIds.has(allianceData.transferCatalystId), "transfer catalyst must be an equipment id");
+  const mapped = new Set();
+  for (const row of allianceData.transferMap) {
+    assert.ok(equipmentIds.has(row.equipment), `unknown transfer equipment ${row.equipment}`);
+    assert.ok(allianceIds.has(row.alliance), `unknown transfer alliance ${row.alliance}`);
+    assert.notEqual(row.equipment, allianceData.transferCatalystId);
+    mapped.add(row.alliance);
+  }
+  for (const alliance of allianceData.alliances) {
+    if (alliance.acquire === "transfer") {
+      assert.ok(mapped.has(alliance.id), `${alliance.id} needs a transfer mapping`);
+    }
+  }
+  assert.ok(mapped.has("preci"), "ground operators need scope for precision transfer");
 });

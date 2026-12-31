@@ -48,3 +48,23 @@ for (const row of rows) {
 const outPath = path.join(__dirname, "..", "docs", "effects.csv");
 fs.writeFileSync(outPath, `\ufeff${lines.join("\r\n")}`, "utf8");
 console.log(`wrote ${outPath} (${rows.length} rows)`);
+
+const transferColumns = ["equipment", "equipmentName", "alliance", "allianceName", "catalyst"];
+const transferRows = allianceData.transferMap.map((row) => {
+  const equipment = equipmentData.equipment.find((item) => item.id === row.equipment);
+  const alliance = allianceData.alliances.find((item) => item.id === row.alliance);
+  return {
+    equipment: row.equipment,
+    equipmentName: equipment ? equipment.name : "",
+    alliance: row.alliance,
+    allianceName: alliance ? alliance.name : "",
+    catalyst: allianceData.transferCatalystId
+  };
+});
+const transferLines = [transferColumns.join(",")];
+for (const row of transferRows) {
+  transferLines.push(transferColumns.map((column) => escapeCell(row[column])).join(","));
+}
+const outTransfers = path.join(__dirname, "..", "docs", "transfers.csv");
+fs.writeFileSync(outTransfers, `\ufeff${transferLines.join("\r\n")}`, "utf8");
+console.log(`wrote ${outTransfers} (${transferRows.length} rows)`);

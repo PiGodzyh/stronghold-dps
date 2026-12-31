@@ -101,7 +101,7 @@
       elementalPercentPen: 0,
       finalDamagePercent: 0
     },
-    alliances: [],
+    freeAlliances: {},
     teamEffects: {},
     conditions: {},
     equipment: [{ id: "none", tier: "base" }, { id: "none", tier: "base" }],
@@ -123,8 +123,31 @@
     return operators.get(state.operatorId) || selection.DEFAULT_OPERATOR;
   }
 
-  state.alliances = [...(currentOperatorConfig().bonds || [])];
-  state.alliances.forEach(ensureConditions);
+  function selectedFreeAlliances() {
+    return selection.normalizeFree(
+      Object.keys(state.freeAlliances || {}).filter((id) => state.freeAlliances[id]),
+      currentOperatorConfig()
+    );
+  }
+
+  function activeAlliances() {
+    return selection.activeAlliances(currentOperatorConfig(), state.equipment, selectedFreeAlliances());
+  }
+
+  function ensureActiveConditions() {
+    activeAlliances().forEach(ensureConditions);
+  }
+
+  function syncFreeAlliances(operator) {
+    const next = {};
+    for (const item of selection.freeAlliances(operator)) {
+      next[item.id] = Boolean(state.freeAlliances && state.freeAlliances[item.id]);
+    }
+    state.freeAlliances = next;
+  }
+
+  syncFreeAlliances(currentOperatorConfig());
+  ensureActiveConditions();
   for (const item of rules.teamEffects || []) state.teamEffects[item.id] = false;
 
   const defaultBoss = bosses.get(state.bossId);
@@ -269,54 +292,66 @@
       <p class="footer-note">${esc(skill.type)}。${esc(op.notes[0])}</p>`;
   }
 
-  function teamEffectsHtml() {
-    const items = rules.teamEffects || [];
-    if (!items.length) return "";
+  function specialEffectsHtml() {
+    const operator = currentOperatorConfig();
+    const teamItems = rules.teamEffects || [];
+    const freeItems = selection.freeAlliances(operator);
+    if (!teamItems.length && !freeItems.length) return "";
+    const rows = [
+      ...teamItems.map((item) => ({ id: item.id, name: item.name, description: item.description, checked: state.teamEffects[item.id], attr: `data-teameffect="${esc(item.id)}"` })),
+      ...freeItems.map((item) => ({
+        id: item.id,
+        name: `${item.name}（免转职）`,
+        description: `${item.description}${item.id === "preci" ? " 高台干员无需转职；地面干员需同时装备变形同构体与精准狙击镜。" : ""}`,
+        checked: Boolean(state.freeAlliances[item.id]),
+        attr: `data-freealliance="${esc(item.id)}"`
+      }))
+    ];
     return `
-      <div class="alliance-group-title">特殊效果</div>
+      <div class="alliance-group-title">特殊效果 / 免转职盟约</div>
       <div class="check-grid">
-        ${items.map((item) => `
+        ${rows.map((row) => `
           <label class="check-row">
-            <input type="checkbox" data-teameffect="${esc(item.id)}"${state.teamEffects[item.id] ? " checked" : ""}>
-            <span class="check-copy"><strong>${esc(item.name)}</strong><small>${esc(item.description)}</small></span>
+            <input type="checkbox" ${row.attr}${row.checked ? " checked" : ""}>
+            <span class="check-copy"><strong>${esc(row.name)}</strong><small>${esc(row.description)}</small></span>
           </label>`).join("")}
       </div>`;
   }
 
   function allianceListHtml() {
     const operator = currentOperatorConfig();
-    const limit = selection.transferSlots(operator);
-    const transfers = selection.transferSelected(state.alliances, operator);
-    const group = (name) => rules.alliances
-      .filter((item) => item.group === name)
-      .map((item) => {
-        const native = selection.isNative(item.id, operator);
-        const active = native || state.alliances.includes(item.id);
-        const free = selection.isFree(item.id, operator);
-        const tag = native ? `${item.activeCount}人 · 自带` : free ? `${item.activeCount}人 · 免转职` : `${item.activeCount}人`;
-        const title = native ? `${item.description}（干员自带盟约，不可取消）` : item.description;
-        return `
-        <label class="alliance-chip${active ? " is-active" : ""}${native ? " is-native" : ""}" title="${esc(title)}">
-          <input type="checkbox" data-alliance="${item.id}"${active ? " checked" : ""}${native ? " disabled" : ""}>
+    const active = activeAlliances();
+    const transfers = selection.deriveTransfers(state.equipment, operator);
+    const partnerName = (id) => (rules.equipment.find((entry) => entry.id === id) || {}).name || id;
+    const chips = active.map((id) => {
+      const item = rules.findAlliance(id);
+      if (!item) return "";
+      const native = selection.isNative(id, operator);
+      const partnerId = transfers.sources[id];
+      const tag = native ? `${item.activeCount}人 · 自带` : partnerId ? `${item.activeCount}人 · 转职` : `${item.activeCount}人 · 免转职`;
+      const title = native
+        ? `${item.description}（干员自带盟约，自动生效）`
+        : partnerId
+          ? `${item.description}（来源：${partnerName(selection.transferCatalystId || "shapeshifter")} + ${partnerName(partnerId)}）`
+          : `${item.description}（免转职盟约，可在下方勾选）`;
+      return `
+        <div class="alliance-chip is-active${native ? " is-native" : ""}${partnerId ? " is-transfer" : ""}" title="${esc(title)}">
           <span>${esc(item.name)}</span>
           <small>${esc(tag)}</small>
-        </label>`;
-      }).join("");
-    const coreCount = rules.alliances.filter((item) => item.group === "核心").length;
-    const extraCount = rules.alliances.filter((item) => item.group === "附加").length;
+        </div>`;
+    }).join("");
+    const limit = selection.transferSlots(operator);
     return `
-      <div class="alliance-group-title">核心盟约 · ${coreCount}</div>
-      <div class="alliance-grid">${group("核心")}</div>
-      <div class="alliance-group-title">附加盟约 · ${extraCount}</div>
-      <div class="alliance-grid">${group("附加")}</div>
-      <p class="footer-note">自带盟约已锁定，不可取消；转职盟约已选 ${transfers.length} / ${limit} 个（标「免转职」的盟约不占名额，可随意勾选）。</p>
-      ${teamEffectsHtml()}`;
+      <div class="alliance-group-title">当前生效盟约 · ${active.length}</div>
+      ${chips ? `<div class="alliance-grid">${chips}</div>` : `<p class="hint">当前没有生效中的盟约。</p>`}
+      <p class="footer-note">自带盟约来自干员配置，自动生效；转职盟约由装备自动判定——同时装备「变形同构体」与对应装备后生效（当前转职 ${transfers.ids.length} / ${limit}）。免转职盟约在下方勾选。</p>
+      ${specialEffectsHtml()}`;
   }
 
   function conditionFieldsHtml() {
-    const selected = state.alliances.map((id) => rules.findAlliance(id)).filter(Boolean);
+    const selected = activeAlliances().map((id) => rules.findAlliance(id)).filter(Boolean);
     if (!selected.length) {
-      return `<p class="hint">勾选盟约后，这里会出现层数与触发条件。</p>`;
+      return `<p class="hint">当前没有生效中的盟约，因此没有需要填写的层数与触发条件。</p>`;
     }
     return selected.map((item) => {
       const conditions = item.conditions || [];
@@ -377,7 +412,8 @@
         </div>
         ${inputHtml("终极维式重锤：场上其他特殊维式重锤种类数", 'data-ultimate="1"', state.ultimateHammers, { min: 0, max: 10, step: 1, wide: true })}
       </div>
-      <p class="footer-note">组合装备（天马之耀、动能轰击弩、汲取者之镰、驱逐者防暴装备）可直接选择成品；也可分别带组件。装备按基础/进阶品质分别列出。未实现的纯经济/生存效果会列在“未计入效果”。</p>`;
+      <p class="footer-note">组合装备（天马之耀、动能轰击弩、汲取者之镰、驱逐者防暴装备）可直接选择成品；也可分别带组件。装备按基础/进阶品质分别列出。未实现的纯经济/生存效果会列在“未计入效果”。</p>
+      <p class="footer-note">转职：同时装备「变形同构体」与对应装备（如炎国短刀→炎、维式重锤系列→维多利亚、精准狙击镜→精准、奥术法阵→奥术）后，自动获得对应盟约；映射表见 <span class="inline-code">src/data/alliances.js</span> 的 <span class="inline-code">transferMap</span>。</p>`;
   }
 
   function renderShell() {
@@ -437,7 +473,7 @@
               <p class="section-kicker">04 / ALLIANCES</p>
               <h2>盟约</h2>
               <div id="alliance-list">${allianceListHtml()}</div>
-              <p class="footer-note">干员自带盟约来自干员配置（锏：卡西米尔 / 谢拉格 / 莱塔尼亚）并锁定；其余需转职的盟约受转职名额 transferSlots 限制；灵巧、绝技无需转职。</p>
+              <p class="footer-note">盟约不再手动勾选：干员自带盟约自动生效，转职盟约由装备组合自动推导；灵巧、绝技、高台精准与特殊效果一起列在下方单独勾选。</p>
               <div id="condition-fields" class="condition-list">${conditionFieldsHtml()}</div>
             </section>
 
@@ -505,10 +541,12 @@
       }
       return;
     }
-    if (element.dataset.alliance) {
-      const id = element.dataset.alliance;
-      state.alliances = selection.toggle(state.alliances, id, element.checked, currentOperatorConfig());
-      state.alliances.forEach(ensureConditions);
+    if (element.dataset.freealliance) {
+      const id = element.dataset.freealliance;
+      for (const item of selection.freeAlliances(currentOperatorConfig())) {
+        state.freeAlliances[item.id] = item.id === id ? element.checked : Boolean(state.freeAlliances[item.id]);
+      }
+      ensureConditions(id);
       return;
     }
     if (element.dataset.teameffect) {
@@ -578,11 +616,13 @@
 
   function buildConfig() {
     const isPreset = state.operatorId === "degenbrecher";
+    const operator = currentOperatorConfig();
+    const transfers = selection.deriveTransfers(state.equipment, operator);
     const conditions = { ...state.conditions };
     conditions["equip.ultimateHammers"] = state.ultimateHammers;
 
     const effects = rules.getActiveEffects({
-      alliances: selection.normalize(state.alliances, currentOperatorConfig()),
+      alliances: selection.activeAlliances(operator, state.equipment, selectedFreeAlliances()),
       equipment: state.equipment,
       teamEffects: Object.keys(state.teamEffects).filter((id) => state.teamEffects[id]),
       conditions,
@@ -596,7 +636,7 @@
       },
       targetDistance: state.target.distance,
       operator: {
-        isRanged: selection.isRanged(currentOperatorConfig())
+        isRanged: selection.isRanged(operator)
       }
     });
 
@@ -626,7 +666,7 @@
       artsResistance: state.target.artsResistance,
       elementalResistance: state.target.elementalResistance
     };
-    const assumptions = [...effects.assumptions];
+    const assumptions = [...effects.assumptions, ...transfers.notes];
     const omittedEffects = [...effects.omittedEffects];
 
     if (isPreset) {
@@ -928,20 +968,26 @@
       update();
       return;
     }
-    if (element.dataset.alliance !== undefined) {
+    if (element.dataset.freealliance !== undefined) {
       renderAllianceList();
       renderConditionFields();
       update();
       return;
     }
     if (element.dataset.op === "operatorId") {
-      const oldOperator = operators.get(previousOperator) || selection.DEFAULT_OPERATOR;
-      state.alliances = selection.switchOperator(state.alliances, oldOperator, currentOperatorConfig());
-      state.alliances.forEach(ensureConditions);
+      syncFreeAlliances(currentOperatorConfig());
+      ensureActiveConditions();
       if (state.operatorId === "degenbrecher" && previousOperator !== "degenbrecher") {
         applyPresetDefaults(state.presetStatus);
       }
       renderOperatorFields();
+      renderAllianceList();
+      renderConditionFields();
+      update();
+      return;
+    }
+    if (element.dataset.equip !== undefined) {
+      ensureActiveConditions();
       renderAllianceList();
       renderConditionFields();
       update();
@@ -960,7 +1006,7 @@
     }
     if (element.dataset.custom !== undefined || element.dataset.target !== undefined ||
         element.dataset.ts !== undefined || element.dataset.adv !== undefined ||
-        element.dataset.equip !== undefined || element.dataset.ultimate !== undefined ||
+        element.dataset.ultimate !== undefined ||
         element.dataset.condition !== undefined ||
         element.dataset.teameffect !== undefined ||
         element.dataset.op !== undefined) {
@@ -979,8 +1025,12 @@
     if (!data || data.dataVersion !== rules.DATA_VERSION || !data.state) {
       throw new Error("配置版本与当前数据版本不一致");
     }
-    Object.assign(state, JSON.parse(JSON.stringify(data.state)));
-    state.alliances = selection.normalize(state.alliances, currentOperatorConfig());
+    const restored = JSON.parse(JSON.stringify(data.state));
+    if (!restored.freeAlliances) restored.freeAlliances = {};
+    Object.assign(state, restored);
+    delete state.alliances;
+    syncFreeAlliances(currentOperatorConfig());
+    ensureActiveConditions();
     state.teamEffects = {
       ...Object.fromEntries((rules.teamEffects || []).map((item) => [item.id, false])),
       ...(state.teamEffects || {})
