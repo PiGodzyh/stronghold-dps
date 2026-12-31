@@ -1,13 +1,13 @@
 (function (root) {
   const calculator = root.GarrisonCalculator;
   const rules = root.GarrisonRules;
+  const operators = root.GarrisonOperators;
   const app = document.getElementById("app");
-  const numberFormat = new Intl.NumberFormat("zh-CN", {
-    maximumFractionDigits: 2
-  });
+  const numberFormat = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 });
+  const pctFormat = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 1 });
 
-  function escapeHtml(value) {
-    return String(value)
+  function esc(value) {
+    return String(value ?? "")
       .replaceAll("&", "&amp;")
       .replaceAll("<", "&lt;")
       .replaceAll(">", "&gt;")
@@ -16,112 +16,340 @@
   }
 
   function format(value) {
-    return value === null || value === undefined || Number.isNaN(value)
+    return value === null || value === undefined || Number.isNaN(Number(value))
       ? "—"
-      : numberFormat.format(value);
+      : numberFormat.format(Number(value));
   }
 
-  function field(label, name, value, options = {}) {
-    const type = options.type || "number";
-    const step = options.step || "any";
-    const min = options.min === undefined ? "" : ` min="${options.min}"`;
-    const max = options.max === undefined ? "" : ` max="${options.max}"`;
-    const wide = options.wide ? " field--wide" : "";
-    const placeholder = options.placeholder ? ` placeholder="${escapeHtml(options.placeholder)}"` : "";
-    const disabled = options.disabled ? " disabled" : "";
-    return `
-      <div class="field${wide}">
-        <label for="${name}">${escapeHtml(label)}</label>
-        <input id="${name}" name="${name}" type="${type}" step="${step}" value="${escapeHtml(value ?? "")}"${min}${max}${placeholder}${disabled}>
-      </div>`;
+  function formatPct(value) {
+    return value === null || value === undefined || Number.isNaN(Number(value))
+      ? "—"
+      : pctFormat.format(Number(value));
   }
 
-  function selectField(label, name, options, value, wide = false) {
+  function num(value, fallback = 0) {
+    if (value === "" || value === null || value === undefined) return fallback;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : fallback;
+  }
+
+  function nullable(value) {
+    return value === "" || value === null || value === undefined ? null : Number(value);
+  }
+
+  const DAMAGE_TYPE_LABELS = {
+    physical: "物理",
+    arts: "法术",
+    elemental: "元素",
+    true: "真实"
+  };
+  const CADENCE_LABELS = {
+    perHit: "每次主伤害",
+    perAttack: "每次攻击/施放",
+    perSkill: "每次技能",
+    perSecond: "每秒"
+  };
+
+  const state = {
+    operatorId: "degenbrecher",
+    presetStatus: "elite",
+    skill: 3,
+    skillLevel: 7,
+    module: "Y",
+    moduleLevel: 3,
+    potential: 1,
+    elite: 2,
+    level: 60,
+    selfOwned: "none",
+    targetBlocked: true,
+    targetTrembling: true,
+    custom: {
+      name: "",
+      baseAttack: 100,
+      normalInterval: 1,
+      normalHits: 1,
+      normalAttackScale: 100,
+      normalDamageType: "physical",
+      skillAttackBonus: 0,
+      skillAttackMultiplier: 200,
+      skillInterval: 1,
+      skillDuration: 10,
+      skillAttackCount: 1,
+      skillHits: 1,
+      skillAttackScale: 100,
+      skillDamageType: "physical",
+      isElite: true
+    },
+    target: {
+      defense: 0,
+      artsResistance: 0,
+      elementalResistance: 0,
+      distance: 4,
+      frozen: false,
+      paralyzed: false,
+      abnormal: false,
+      elementalBurst: false
+    },
+    advanced: {
+      attackPercent: 0,
+      additionalAttack: 0,
+      baseAttackFlat: 0,
+      attackSpeed: 0,
+      physicalFixedPen: 0,
+      artsFixedPen: 0,
+      elementalFixedPen: 0,
+      physicalPercentPen: 0,
+      artsPercentPen: 0,
+      elementalPercentPen: 0,
+      finalDamagePercent: 0
+    },
+    alliances: ["kazimierz", "kjerag", "lethania"],
+    conditions: {},
+    equipment: [{ id: "none", tier: "base" }, { id: "none", tier: "base" }],
+    ultimateHammers: 0
+  };
+
+  function ensureConditions(id) {
+    const definition = rules.findAlliance(id);
+    if (!definition) return;
+    (definition.conditions || []).forEach((condition) => {
+      const key = `${id}.${condition.id}`;
+      if (state.conditions[key] === undefined) {
+        state.conditions[key] = condition.default;
+      }
+    });
+  }
+
+  state.alliances.forEach(ensureConditions);
+
+  function selectHtml(label, attrs, options, value, wide = false) {
     return `
       <div class="field${wide ? " field--wide" : ""}">
-        <label for="${name}">${escapeHtml(label)}</label>
-        <select id="${name}" name="${name}">
-          ${options.map((option) => `
-            <option value="${escapeHtml(option.value)}"${option.value === value ? " selected" : ""}>${escapeHtml(option.label)}</option>
-          `).join("")}
+        <label>${esc(label)}</label>
+        <select ${attrs}>
+          ${options.map((option) => `<option value="${esc(option.value)}"${String(option.value) === String(value) ? " selected" : ""}>${esc(option.label)}</option>`).join("")}
         </select>
       </div>`;
   }
 
-  function allianceOptions() {
-    return rules.alliances
-      .filter((item) => item.id !== "none")
-      .map((item) => `
-        <label class="check-row">
-          <input type="checkbox" name="alliance" value="${escapeHtml(item.id)}">
-          <span class="check-copy">
-            <strong>${escapeHtml(item.name)}</strong>
-            <small>${escapeHtml(item.status === "implemented" ? item.description : item.description || "输出效果已登记")}</small>
-          </span>
-        </label>
-      `).join("");
+  function inputHtml(label, attrs, value, options = {}) {
+    const step = options.step ?? "any";
+    const min = options.min === undefined ? "" : ` min="${options.min}"`;
+    const max = options.max === undefined ? "" : ` max="${options.max}"`;
+    return `
+      <div class="field${options.wide ? " field--wide" : ""}">
+        <label>${esc(label)}</label>
+        <input ${attrs} type="${options.type || "number"}" step="${step}" value="${esc(value)}"${min}${max}>
+      </div>`;
   }
 
-  function equipmentOptions(selected = "none") {
-    return rules.equipment.map((item) => `
-      <option value="${escapeHtml(item.id)}"${item.id === selected ? " selected" : ""}>
-        ${escapeHtml(item.name)}${item.tier === "none" ? "" : ` · ${escapeHtml(item.tier)}`}
-      </option>
-    `).join("");
+  function damageTypeOptions() {
+    return Object.entries(DAMAGE_TYPE_LABELS).map(([value, label]) => ({ value, label: `${label}伤害` }));
+  }
+
+  function operatorFieldsHtml() {
+    if (state.operatorId === "custom") {
+      const c = state.custom;
+      const operatorOptions = [{ value: "degenbrecher", label: "锏（Ⅵ阶预设）" }, { value: "custom", label: "自定义干员" }];
+      return `
+        <div class="field-grid">
+          ${selectHtml("干员预设", 'data-op="operatorId"', operatorOptions, state.operatorId, true)}
+          ${inputHtml("干员名称（可选）", 'data-custom="name"', c.name, { type: "text", wide: true })}
+          ${inputHtml("基础攻击力", 'data-custom="baseAttack"', c.baseAttack, { min: 0, step: "0.1" })}
+          ${inputHtml("技能加攻（%，与攻击力百分比加算）", 'data-custom="skillAttackBonus"', c.skillAttackBonus, { min: 0 })}
+          ${inputHtml("技能倍率（%，减防前乘算）", 'data-custom="skillAttackMultiplier"', c.skillAttackMultiplier, { min: 0 })}
+          ${selectHtml("被绝技判定为精锐", 'data-custom="isElite"', [{ value: "true", label: "是" }, { value: "false", label: "否" }], String(c.isElite))}
+          ${inputHtml("普攻间隔（秒）", 'data-custom="normalInterval"', c.normalInterval, { min: 0.01 })}
+          ${inputHtml("技能间隔（秒，可空）", 'data-custom="skillInterval"', c.skillInterval, { min: 0.01 })}
+          ${inputHtml("技能时长（秒，可空）", 'data-custom="skillDuration"', c.skillDuration, { min: 0.01 })}
+          ${inputHtml("技能内攻击次数（可空）", 'data-custom="skillAttackCount"', c.skillAttackCount, { min: 1, step: 1 })}
+          ${inputHtml("普攻命中数", 'data-custom="normalHits"', c.normalHits, { min: 1, step: 1 })}
+          ${inputHtml("技能命中数", 'data-custom="skillHits"', c.skillHits, { min: 1, step: 1 })}
+          ${inputHtml("普攻攻击力倍率（%）", 'data-custom="normalAttackScale"', c.normalAttackScale, { min: 0 })}
+          ${inputHtml("技能攻击力倍率（%）", 'data-custom="skillAttackScale"', c.skillAttackScale, { min: 0 })}
+          ${selectHtml("普攻伤害类型", 'data-custom="normalDamageType"', damageTypeOptions(), c.normalDamageType)}
+          ${selectHtml("技能伤害类型", 'data-custom="skillDamageType"', damageTypeOptions(), c.skillDamageType)}
+        </div>
+        <p class="footer-note">自定义干员走同一套乘区：技能加攻加入攻击力加算组，技能倍率在减防/减抗前生效；盟约与装备自动叠加。</p>`;
+    }
+
+    const op = operators.get(state.operatorId);
+    const operatorOptions = [
+      { value: "degenbrecher", label: "锏（Ⅵ阶预设）" },
+      { value: "custom", label: "自定义干员" }
+    ];
+    const presetOptions = [
+      { value: "normal", label: op.presets.normal.label },
+      { value: "elite", label: op.presets.elite.label }
+    ];
+    const skillOptions = op.skills.map((skill) => ({ value: skill.id, label: `S${skill.id} ${skill.name}` }));
+    const levelOptions = operators.SKILL_LEVEL_LABELS.map((label, index) => ({ value: index + 1, label }));
+    const moduleOptions = [
+      { value: "none", label: "无模组" },
+      { value: "X", label: `X「${op.modules.X.name}」` },
+      { value: "Y", label: `Y「${op.modules.Y.name}」` }
+    ];
+    const moduleLevelOptions = [0, 1, 2, 3].map((level) => ({ value: level, label: level === 0 ? "—" : `Lv.${level}` }));
+    const potentialOptions = [1, 2, 3, 4, 5, 6].map((value) => ({ value, label: `潜能 ${value}` }));
+    const eliteOptions = [{ value: 0, label: "精英0" }, { value: 1, label: "精英1" }, { value: 2, label: "精英2" }];
+    const skill = op.skills.find((item) => item.id === Number(state.skill)) || op.skills[2];
+
+    return `
+      <div class="field-grid">
+        ${selectHtml("干员预设", 'data-op="operatorId"', operatorOptions, state.operatorId, true)}
+        ${selectHtml("预设状态", 'data-op="presetStatus"', presetOptions, state.presetStatus, true)}
+        ${selectHtml("技能", 'data-op="skill"', skillOptions, state.skill)}
+        ${selectHtml("技能等级", 'data-op="skillLevel"', levelOptions, state.skillLevel)}
+        ${selectHtml("精英化", 'data-op="elite"', eliteOptions, state.elite)}
+        ${inputHtml("等级", 'data-op="level"', state.level, { min: 1, max: 90, step: 1 })}
+        ${selectHtml("模组", 'data-op="module"', moduleOptions, state.module)}
+        ${selectHtml("模组等级", 'data-op="moduleLevel"', moduleLevelOptions, state.moduleLevel)}
+        ${selectHtml("潜能", 'data-op="potential"', potentialOptions, state.potential)}
+        ${selectHtml("自持有养成", 'data-op="selfOwned"', op.selfOwned.map((item) => ({ value: item.value, label: item.label })), state.selfOwned, true)}
+      </div>
+      <div class="check-grid" style="margin-top: 10px">
+        <label class="check-row">
+          <input type="checkbox" data-op="targetBlocked"${state.targetBlocked ? " checked" : ""}>
+          <span class="check-copy"><strong>目标被阻挡</strong><small>S2 对阻挡目标改为 3 次斩击；乌萨斯 6 人按阻挡计</small></span>
+        </label>
+        <label class="check-row">
+          <input type="checkbox" data-op="targetTrembling"${state.targetTrembling ? " checked" : ""}>
+          <span class="check-copy"><strong>目标已处于战栗</strong><small>锏的第二天赋：攻击战栗目标无视防御；S2/S3 100% 触发</small></span>
+        </label>
+      </div>
+      <div id="operator-summary" class="summary-box"></div>
+      <p class="footer-note">${esc(skill.type)}。${esc(op.notes[0])}</p>`;
+  }
+
+  function allianceListHtml() {
+    const group = (name) => rules.alliances
+      .filter((item) => item.group === name)
+      .map((item) => `
+        <label class="alliance-chip${state.alliances.includes(item.id) ? " is-active" : ""}" title="${esc(item.description)}">
+          <input type="checkbox" data-alliance="${item.id}"${state.alliances.includes(item.id) ? " checked" : ""}>
+          <span>${esc(item.name)}</span>
+          <small>${item.activeCount}人</small>
+        </label>`).join("");
+    return `
+      <div class="alliance-group-title">核心盟约 · 10</div>
+      <div class="alliance-grid">${group("核心")}</div>
+      <div class="alliance-group-title">附加盟约 · 16</div>
+      <div class="alliance-grid">${group("附加")}</div>`;
+  }
+
+  function conditionFieldsHtml() {
+    const selected = state.alliances.map((id) => rules.findAlliance(id)).filter(Boolean);
+    if (!selected.length) {
+      return `<p class="hint">勾选盟约后，这里会出现层数与触发条件。</p>`;
+    }
+    return selected.map((item) => {
+      const conditions = item.conditions || [];
+      const fields = conditions.length
+        ? conditions.map((condition) => {
+          const key = `${item.id}.${condition.id}`;
+          const value = state.conditions[key] ?? condition.default;
+          if (condition.type === "checkbox") {
+            return `
+              <label class="check-row">
+                <input type="checkbox" data-condition="${key}"${value ? " checked" : ""}>
+                <span class="check-copy"><strong>${esc(condition.label)}</strong></span>
+              </label>`;
+          }
+          return `
+            <div class="field">
+              <label>${esc(condition.label)}</label>
+              <input type="number" data-condition="${key}" min="${condition.min ?? ""}" max="${condition.max ?? ""}" value="${esc(value)}">
+            </div>`;
+        }).join("")
+        : `<p class="hint">无额外条件。</p>`;
+      return `
+        <div class="condition-card">
+          <div class="condition-card-head"><strong>${esc(item.name)}</strong><span>${esc(item.description)}</span></div>
+          <div class="condition-grid">${fields}</div>
+        </div>`;
+    }).join("");
+  }
+
+  function equipmentOptionsHtml(selected) {
+    const options = [];
+    rules.equipment.forEach((item) => {
+      if (item.id === "none") {
+        options.push(`<option value="none::base"${selected.id === "none" ? " selected" : ""}>不装备</option>`);
+        return;
+      }
+      const tiers = item.fixed ? ["base"] : ["base", "advanced"];
+      tiers.forEach((tier) => {
+        const value = `${item.id}::${tier}`;
+        const isSelected = selected.id === item.id && (item.fixed || selected.tier === tier);
+        const tierLabel = item.fixed ? "基础&进阶" : tier === "base" ? "基础" : "进阶";
+        options.push(`<option value="${value}"${isSelected ? " selected" : ""}>${esc(item.name)}（${tierLabel}）— ${esc(item.variants[tier])}</option>`);
+      });
+    });
+    return options.join("");
+  }
+
+  function equipmentFieldsHtml() {
+    return `
+      <div class="field-grid">
+        <div class="field field--wide">
+          <label>装备位 1</label>
+          <select data-equip="0">${equipmentOptionsHtml(state.equipment[0])}</select>
+        </div>
+        <div class="field field--wide">
+          <label>装备位 2</label>
+          <select data-equip="1">${equipmentOptionsHtml(state.equipment[1])}</select>
+        </div>
+        ${inputHtml("终极维式重锤：场上其他特殊维式重锤种类数", 'data-ultimate="1"', state.ultimateHammers, { min: 0, max: 10, step: 1, wide: true })}
+      </div>
+      <p class="footer-note">组合装备（天马之耀、动能轰击弩、汲取者之镰、驱逐者防暴装备）可直接选择成品；也可分别带组件。装备按基础/进阶品质分别列出。未实现的纯经济/生存效果会列在“未计入效果”。</p>`;
   }
 
   function renderShell() {
     app.className = "";
     app.innerHTML = `
-      <form id="calculator-form">
+      <form id="calculator-form" autocomplete="off">
         <div class="layout">
           <div class="column">
             <section class="panel">
               <p class="section-kicker">01 / OPERATOR</p>
               <h2>干员与技能</h2>
-              <div class="field-grid">
-                ${field("干员名称（可选）", "operatorName", "", { type: "text", placeholder: "例如：某干员", wide: true })}
-                ${field("基础攻击力", "baseAttack", 100, { min: 0 })}
-                ${field("平A攻击间隔（秒）", "normalInterval", 1, { min: 0.01 })}
-                ${field("技能攻击力加成（%）", "skillAttackBonus", 0, { min: 0 })}
-                ${field("技能攻击倍率（%）", "skillAttackMultiplier", 100, { min: 0 })}
-                ${field("技能攻击间隔（秒）", "skillInterval", 1, { min: 0.01 })}
-                ${field("技能持续时间（秒，可选）", "skillDuration", "", { min: 0.01 })}
-                ${field("技能实际攻击次数（可选）", "skillAttackCount", "", { min: 1, step: 1 })}
-                ${field("平A命中段数", "normalHits", 1, { min: 1, step: 1 })}
-                ${field("技能命中段数", "skillHits", 1, { min: 1, step: 1 })}
-                ${selectField("平A伤害类型", "normalDamageType", damageTypeOptions(), "physical")}
-                ${selectField("技能伤害类型", "skillDamageType", damageTypeOptions(), "physical")}
-              </div>
-              <p class="footer-note">技能实际攻击次数与持续时间同时填写时，优先用窗口平均 DPS；否则使用攻击间隔计算稳态 DPS。</p>
+              <div id="operator-fields">${operatorFieldsHtml()}</div>
             </section>
 
             <section class="panel">
               <p class="section-kicker">02 / TARGET</p>
-              <h2>目标属性</h2>
+              <h2>目标数据</h2>
               <div class="field-grid">
-                ${field("目标防御力", "defense", 0, { min: 0 })}
-                ${field("目标法术抗性（%）", "artsResistance", 0, { min: 0 })}
-                ${field("目标元素抗性（%）", "elementalResistance", 0, { min: 0 })}
-                ${field("目标距离（格，可选）", "targetDistance", "", { min: 0 })}
+                ${inputHtml("目标防御力", 'data-target="defense"', state.target.defense, { min: 0 })}
+                ${inputHtml("目标法术抗性（%）", 'data-target="artsResistance"', state.target.artsResistance, { min: 0, max: 100 })}
+                ${inputHtml("目标元素抗性（%）", 'data-target="elementalResistance"', state.target.elementalResistance, { min: 0, max: 100 })}
+                ${inputHtml("目标距离（格，精准狙击镜 >3）", 'data-target="distance"', state.target.distance, { min: 0 })}
+              </div>
+              <div class="check-grid" style="margin-top: 10px">
+                <label class="check-row"><input type="checkbox" data-ts="frozen"${state.target.frozen ? " checked" : ""}><span class="check-copy"><strong>寒冷 / 冻结</strong><small>谢拉格额外倍率</small></span></label>
+                <label class="check-row"><input type="checkbox" data-ts="paralyzed"${state.target.paralyzed ? " checked" : ""}><span class="check-copy"><strong>麻痹</strong><small>电流维式重锤穿透</small></span></label>
+                <label class="check-row"><input type="checkbox" data-ts="abnormal"${state.target.abnormal ? " checked" : ""}><span class="check-copy"><strong>眩晕 / 冻结 / 恐惧等异常</strong><small>驱逐者增伤</small></span></label>
+                <label class="check-row"><input type="checkbox" data-ts="elementalBurst"${state.target.elementalBurst ? " checked" : ""}><span class="check-copy"><strong>元素爆发</strong><small>瓶装烈性反应增伤</small></span></label>
               </div>
             </section>
 
             <section class="panel">
-              <p class="section-kicker">03 / ADVANCED</p>
-              <h2>其他直接效果</h2>
+              <p class="section-kicker">03 / MANUAL MULTIPLIERS</p>
+              <h2>手动补充乘区</h2>
               <div class="field-grid">
-                ${field("平坦攻击力", "attackFlat", 0, { min: 0 })}
-                ${field("攻击力加成（%）", "attackPercent", 0, { min: 0 })}
-                ${field("最终伤害加成（%）", "finalDamagePercent", 0, { min: 0 })}
-                ${field("攻速加成（%）", "attackSpeedPercent", 0, { min: 0 })}
-                ${field("物理固定穿透", "physicalFixedPen", 0, { min: 0 })}
-                ${field("法术固定穿透", "artsFixedPen", 0, { min: 0 })}
-                ${field("元素固定穿透", "elementalFixedPen", 0, { min: 0 })}
-                ${field("物理百分比穿透（%）", "physicalPercentPen", 0, { min: 0, max: 100 })}
-                ${field("法术百分比穿透（%）", "artsPercentPen", 0, { min: 0, max: 100 })}
-                ${field("元素百分比穿透（%）", "elementalPercentPen", 0, { min: 0, max: 100 })}
+                ${inputHtml("额外攻击力加成（%，加算组）", 'data-adv="attackPercent"', state.advanced.attackPercent, { min: 0 })}
+                ${inputHtml("额外附加攻击力（最终加算）", 'data-adv="additionalAttack"', state.advanced.additionalAttack, { min: 0 })}
+                ${inputHtml("额外基础攻击力平加（玛恩纳类）", 'data-adv="baseAttackFlat"', state.advanced.baseAttackFlat, { min: 0 })}
+                ${inputHtml("额外攻速（+X）", 'data-adv="attackSpeed"', state.advanced.attackSpeed)}
+                ${inputHtml("额外最终伤害提高（%，抗性后乘算）", 'data-adv="finalDamagePercent"', state.advanced.finalDamagePercent, { min: 0 })}
+                ${inputHtml("物理固定穿透", 'data-adv="physicalFixedPen"', state.advanced.physicalFixedPen, { min: 0 })}
+                ${inputHtml("法术固定穿透", 'data-adv="artsFixedPen"', state.advanced.artsFixedPen, { min: 0 })}
+                ${inputHtml("元素固定穿透", 'data-adv="elementalFixedPen"', state.advanced.elementalFixedPen, { min: 0 })}
+                ${inputHtml("物理百分比穿透/无视（%）", 'data-adv="physicalPercentPen"', state.advanced.physicalPercentPen, { min: 0, max: 100 })}
+                ${inputHtml("法术百分比穿透（%）", 'data-adv="artsPercentPen"', state.advanced.artsPercentPen, { min: 0, max: 100 })}
+                ${inputHtml("元素百分比穿透（%）", 'data-adv="elementalPercentPen"', state.advanced.elementalPercentPen, { min: 0, max: 100 })}
               </div>
+              <p class="footer-note">公式：<span class="inline-code">(基础攻击力 × (1 + 攻击力加成%) + 附加攻击力) × 攻击力倍率</span>；之后按防御/法抗减伤，最后乘“造成的伤害提高”类效果。</p>
             </section>
           </div>
 
@@ -129,28 +357,25 @@
             <section class="panel">
               <p class="section-kicker">04 / ALLIANCES</p>
               <h2>盟约</h2>
-              <div class="check-list">${allianceOptions()}</div>
-              <div id="condition-fields" class="condition-grid"></div>
+              <div id="alliance-list">${allianceListHtml()}</div>
+              <p class="footer-note">预设干员默认勾选自身盟约（锏：卡西米尔 / 谢拉格 / 莱塔尼亚）。其他盟约仅在想模拟“变形同构体”或队伍效果时勾选。</p>
+              <div id="condition-fields" class="condition-list">${conditionFieldsHtml()}</div>
             </section>
 
             <section class="panel">
               <p class="section-kicker">05 / EQUIPMENT</p>
               <h2>装备（0–2 件）</h2>
-              <div class="field-grid">
-                ${selectField("装备槽位 1", "equipment1", rules.equipment.map((item) => ({ value: item.id, label: `${item.name}${item.tier === "none" ? "" : ` · ${item.tier}`}` })), "none", true)}
-                ${selectField("装备槽位 2", "equipment2", rules.equipment.map((item) => ({ value: item.id, label: `${item.name}${item.tier === "none" ? "" : ` · ${item.tier}`}` })), "none", true)}
-              </div>
-              <p class="footer-note">未核实的装备会显示在结果的“未计入”区域，不会套用猜测数值。</p>
+              <div id="equipment-fields">${equipmentFieldsHtml()}</div>
             </section>
 
             <section class="panel">
               <p class="section-kicker">06 / CONFIG</p>
-              <h2>配置操作</h2>
+              <h2>配置</h2>
               <div class="button-row">
                 <button class="button button--primary" type="button" id="copy-config">复制当前配置</button>
                 <button class="button button--ghost" type="button" id="paste-config">粘贴并恢复</button>
               </div>
-              <p id="config-status" class="footer-note">配置仅保存在本页，不会上传。</p>
+              <p id="config-status" class="footer-note">配置只在当前页面内存中，刷新即清空。</p>
             </section>
           </div>
 
@@ -165,155 +390,339 @@
       </form>`;
   }
 
-  function damageTypeOptions() {
-    return [
-      { value: "physical", label: "物理伤害" },
-      { value: "arts", label: "法术伤害" },
-      { value: "elemental", label: "元素伤害" },
-      { value: "true", label: "真实伤害" }
-    ];
+  function applyPresetDefaults(status) {
+    const op = operators.get("degenbrecher");
+    const preset = op.presets[status] || op.presets.elite;
+    state.skillLevel = preset.skillLevel;
+    state.module = preset.module;
+    state.moduleLevel = preset.moduleLevel;
+    state.elite = preset.elite;
+    state.level = preset.level;
   }
 
-  function readNumber(form, name, fallback = 0) {
-    const value = form.elements[name]?.value;
-    return value === "" || value === undefined ? fallback : Number(value);
+  function renderOperatorFields() {
+    const container = document.getElementById("operator-fields");
+    if (!container) return;
+    container.innerHTML = operatorFieldsHtml();
   }
 
-  function readNullableNumber(form, name) {
-    const value = form.elements[name]?.value;
-    return value === "" || value === undefined ? null : Number(value);
-  }
-
-  function selectedAlliances(form) {
-    return [...form.querySelectorAll('input[name="alliance"]:checked')].map((input) => input.value);
-  }
-
-  function readConditions(form) {
-    const conditions = {};
-    form.querySelectorAll("[data-condition]").forEach((input) => {
-      conditions[input.dataset.condition] = input.type === "checkbox" ? input.checked : input.value;
-    });
-    return conditions;
-  }
-
-  function buildConfig(form) {
-    const activeEffects = rules.getActiveEffects({
-      alliances: selectedAlliances(form),
-      equipment: [form.elements.equipment1.value, form.elements.equipment2.value],
-      conditions: readConditions(form)
-    });
-    const modifiers = {
-      ...activeEffects.modifiers,
-      attackFlat: readNumber(form, "attackFlat"),
-      attackPercent: readNumber(form, "attackPercent"),
-      finalDamagePercent: readNumber(form, "finalDamagePercent") + activeEffects.modifiers.finalDamagePercent,
-      attackSpeedPercent: readNumber(form, "attackSpeedPercent") + activeEffects.modifiers.attackSpeedPercent,
-      fixedPenetration: {
-        physical: readNumber(form, "physicalFixedPen"),
-        arts: readNumber(form, "artsFixedPen"),
-        elemental: readNumber(form, "elementalFixedPen")
-      },
-      percentPenetration: {
-        physical: readNumber(form, "physicalPercentPen"),
-        arts: readNumber(form, "artsPercentPen"),
-        elemental: readNumber(form, "elementalPercentPen")
-      }
-    };
-    return {
-      baseAttack: readNumber(form, "baseAttack"),
-      normalInterval: readNullableNumber(form, "normalInterval"),
-      skillAttackBonus: readNumber(form, "skillAttackBonus"),
-      skillAttackMultiplier: readNumber(form, "skillAttackMultiplier"),
-      skillInterval: readNullableNumber(form, "skillInterval"),
-      skillDuration: readNullableNumber(form, "skillDuration"),
-      skillAttackCount: readNullableNumber(form, "skillAttackCount"),
-      normalHits: readNumber(form, "normalHits", 1),
-      skillHits: readNumber(form, "skillHits", 1),
-      normalDamageType: form.elements.normalDamageType.value,
-      skillDamageType: form.elements.skillDamageType.value,
-      target: {
-        defense: readNumber(form, "defense"),
-        artsResistance: readNumber(form, "artsResistance"),
-        elementalResistance: readNumber(form, "elementalResistance")
-      },
-      modifiers,
-      extraDamage: activeEffects.extraDamage,
-      assumptions: [
-        ...activeEffects.assumptions,
-        "盟约和装备条件按当前勾选/输入直接视为满足"
-      ],
-      omittedEffects: activeEffects.omittedEffects
-    };
-  }
-
-  function renderConditionFields(form) {
-    const selected = selectedAlliances(form);
-    const definitions = selected
-      .map((id) => rules.alliances.find((item) => item.id === id))
-      .filter(Boolean)
-      .flatMap((item) => (item.conditions || []).map((condition) => ({ ...condition, key: `${item.id}.${condition.id}` })));
+  function renderConditionFields() {
     const container = document.getElementById("condition-fields");
-    if (!definitions.length) {
-      container.innerHTML = `<span class="hint">选择有条件字段的盟约后，会在这里显示层数、状态或部署数量。</span>`;
+    if (!container) return;
+    container.innerHTML = conditionFieldsHtml();
+  }
+
+  function renderAllianceList() {
+    const container = document.getElementById("alliance-list");
+    if (!container) return;
+    container.innerHTML = allianceListHtml();
+  }
+
+  function applyControl(element) {
+    const value = element.type === "checkbox" ? element.checked : element.value;
+    if (element.dataset.alliance) {
+      const id = element.dataset.alliance;
+      if (element.checked) {
+        if (!state.alliances.includes(id)) state.alliances.push(id);
+        ensureConditions(id);
+      } else {
+        state.alliances = state.alliances.filter((item) => item !== id);
+      }
       return;
     }
-    container.innerHTML = definitions.map((condition) => {
-      const id = `condition-${condition.key}`;
-      if (condition.type === "checkbox") {
-        return `
-          <label class="check-row">
-            <input id="${id}" data-condition="${escapeHtml(condition.key)}" type="checkbox"${condition.default ? " checked" : ""}>
-            <span class="check-copy"><strong>${escapeHtml(condition.label)}</strong><small>作为当前计算假设</small></span>
-          </label>`;
-      }
-      if (condition.type === "select") {
-        return selectField(condition.label, id, condition.options.map((value) => ({ value, label: value })), condition.default);
-      }
-      return field(condition.label, id, condition.default, {
-        min: condition.min,
-        max: condition.max,
-        wide: false
-      }).replace(`name="${id}"`, `name="${id}" data-condition="${escapeHtml(condition.key)}"`);
-    }).join("");
-    container.querySelectorAll("select").forEach((select) => {
-      const definition = definitions.find((item) => `condition-${item.key}` === select.id);
-      if (definition) {
-        select.dataset.condition = definition.key;
+    if (element.dataset.condition) {
+      state.conditions[element.dataset.condition] = element.type === "checkbox" ? element.checked : num(element.value, 0);
+      return;
+    }
+    if (element.dataset.op) {
+      const key = element.dataset.op;
+      if (element.type === "checkbox") state[key] = element.checked;
+      else if (["skill", "skillLevel", "moduleLevel", "potential", "elite", "level"].includes(key)) state[key] = num(element.value, 0);
+      else state[key] = value;
+      return;
+    }
+    if (element.dataset.custom) {
+      const key = element.dataset.custom;
+      if (key === "isElite") state.custom[key] = value === "true";
+      else if (element.type === "text") state.custom[key] = value;
+      else if (["normalInterval", "skillInterval", "skillDuration", "skillAttackCount"].includes(key)) state.custom[key] = value === "" ? "" : Number(value);
+      else state.custom[key] = Number(value);
+      return;
+    }
+    if (element.dataset.target) {
+      state.target[element.dataset.target] = num(value, 0);
+      return;
+    }
+    if (element.dataset.ts) {
+      state.target[element.dataset.ts] = element.checked;
+      return;
+    }
+    if (element.dataset.adv) {
+      state.advanced[element.dataset.adv] = num(value, 0);
+      return;
+    }
+    if (element.dataset.equip !== undefined) {
+      const index = Number(element.dataset.equip);
+      const [id, tier] = value.split("::");
+      state.equipment[index] = id === "none" ? { id: "none", tier: "base" } : { id, tier: tier || "base" };
+      return;
+    }
+    if (element.dataset.ultimate !== undefined) {
+      state.ultimateHammers = num(value, 0);
+    }
+  }
+
+  function mergeStateModifiers(first, second) {
+    const mergeOne = (a, b) => ({
+      attackPercent: num(a?.attackPercent) + num(b?.attackPercent),
+      attackSpeed: num(a?.attackSpeed) + num(b?.attackSpeed),
+      attackScale: num(a?.attackScale, 1) * num(b?.attackScale, 1),
+      damageMultipliers: [...(a?.damageMultipliers || []), ...(b?.damageMultipliers || [])],
+      fixedPenetration: {
+        physical: num(a?.fixedPenetration?.physical) + num(b?.fixedPenetration?.physical),
+        arts: num(a?.fixedPenetration?.arts) + num(b?.fixedPenetration?.arts),
+        elemental: num(a?.fixedPenetration?.elemental) + num(b?.fixedPenetration?.elemental)
+      },
+      percentPenetration: {
+        physical: num(a?.percentPenetration?.physical) + num(b?.percentPenetration?.physical),
+        arts: num(a?.percentPenetration?.arts) + num(b?.percentPenetration?.arts),
+        elemental: num(a?.percentPenetration?.elemental) + num(b?.percentPenetration?.elemental)
       }
     });
+    return { normal: mergeOne(first?.normal, second?.normal), skill: mergeOne(first?.skill, second?.skill) };
   }
 
-  function renderList(items, emptyText) {
-    return items.length
-      ? `<ul>${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`
-      : `<p class="muted">${escapeHtml(emptyText)}</p>`;
+  function buildConfig() {
+    const isPreset = state.operatorId === "degenbrecher";
+    const conditions = { ...state.conditions };
+    if (isPreset) {
+      conditions["sunt.operatorElite"] = state.presetStatus === "elite";
+      conditions["preci.ranged"] = false;
+      conditions["empty.member"] = false;
+    }
+    ensureConditions("sunt");
+    ensureConditions("preci");
+    ensureConditions("empty");
+    conditions["sunt.operatorElite"] = isPreset ? state.presetStatus === "elite" : Boolean(conditions["sunt.operatorElite"]);
+    conditions["equip.ultimateHammers"] = state.ultimateHammers;
+
+    const effects = rules.getActiveEffects({
+      alliances: state.alliances,
+      equipment: state.equipment,
+      conditions,
+      targetStates: {
+        frozen: state.target.frozen,
+        paralyzed: state.target.paralyzed,
+        abnormal: state.target.abnormal,
+        elementalBurst: state.target.elementalBurst,
+        blocked: state.targetBlocked,
+        trembling: state.targetTrembling
+      },
+      targetDistance: state.target.distance,
+      operator: {
+        isElite: isPreset ? state.presetStatus === "elite" : state.custom.isElite,
+        isRanged: false
+      }
+    });
+
+    const modifiers = {
+      ...effects.modifiers,
+      attackPercent: effects.modifiers.attackPercent + num(state.advanced.attackPercent),
+      additionalAttack: effects.modifiers.additionalAttack + num(state.advanced.additionalAttack),
+      baseAttackFlat: effects.modifiers.baseAttackFlat + num(state.advanced.baseAttackFlat),
+      attackSpeed: effects.modifiers.attackSpeed + num(state.advanced.attackSpeed),
+      damageMultipliers: [...effects.modifiers.damageMultipliers],
+      fixedPenetration: {
+        physical: effects.modifiers.fixedPenetration.physical + num(state.advanced.physicalFixedPen),
+        arts: effects.modifiers.fixedPenetration.arts + num(state.advanced.artsFixedPen),
+        elemental: effects.modifiers.fixedPenetration.elemental + num(state.advanced.elementalFixedPen)
+      },
+      percentPenetration: {
+        physical: effects.modifiers.percentPenetration.physical + num(state.advanced.physicalPercentPen),
+        arts: effects.modifiers.percentPenetration.arts + num(state.advanced.artsPercentPen),
+        elemental: effects.modifiers.percentPenetration.elemental + num(state.advanced.elementalPercentPen)
+      }
+    };
+    if (num(state.advanced.finalDamagePercent) > 0) {
+      modifiers.damageMultipliers.push({ source: "手动·最终伤害提高", value: 1 + num(state.advanced.finalDamagePercent) / 100 });
+    }
+    const target = {
+      defense: state.target.defense,
+      artsResistance: state.target.artsResistance,
+      elementalResistance: state.target.elementalResistance
+    };
+    const assumptions = [...effects.assumptions];
+    const omittedEffects = [...effects.omittedEffects];
+
+    if (isPreset) {
+      const preset = operators.buildPreset("degenbrecher", {
+        presetStatus: state.presetStatus,
+        skill: state.skill,
+        skillLevel: state.skillLevel,
+        module: state.module,
+        moduleLevel: state.moduleLevel,
+        potential: state.potential,
+        elite: state.elite,
+        level: state.level,
+        selfOwned: state.selfOwned,
+        targetBlocked: state.targetBlocked,
+        targetTrembling: state.targetTrembling
+      });
+      return {
+        ...preset,
+        target,
+        modifiers,
+        stateModifiers: mergeStateModifiers(effects.stateModifiers, preset.stateModifiers),
+        extraDamage: effects.extraDamage,
+        assumptions: [...preset.assumptions, ...assumptions],
+        omittedEffects,
+        meta: {
+          attackSources: effects.attackSources,
+          additionalSources: effects.additionalSources,
+          speedSources: effects.speedSources,
+          damageMultiplierSources: effects.damageMultiplierSources,
+          resistanceReduction: effects.modifiers.resistanceReduction
+        }
+      };
+    }
+
+    const custom = state.custom;
+    const customAssumptions = ["自定义干员：未内置天赋/技能，按手填数值与盟约/装备叠加计算"];
+    if (custom.normalAttackScale !== 100) customAssumptions.push(`普攻攻击力倍率 = ${custom.normalAttackScale}%`);
+    return {
+      baseAttack: num(custom.baseAttack),
+      normalInterval: nullable(custom.normalInterval),
+      skillAttackBonus: num(custom.skillAttackBonus),
+      skillAttackMultiplier: num(custom.skillAttackMultiplier, 100),
+      skillInterval: nullable(custom.skillInterval),
+      skillDuration: nullable(custom.skillDuration),
+      skillAttackCount: nullable(custom.skillAttackCount),
+      normalHits: num(custom.normalHits, 1),
+      skillHits: num(custom.skillHits, 1),
+      normalDamageType: custom.normalDamageType,
+      skillDamageType: custom.skillDamageType,
+      normalAttackScale: num(custom.normalAttackScale, 100),
+      skillAttackScale: num(custom.skillAttackScale, 100),
+      target,
+      modifiers,
+      stateModifiers: effects.stateModifiers,
+      extraDamage: effects.extraDamage,
+      assumptions: [...customAssumptions, ...assumptions],
+      omittedEffects,
+      meta: {
+        attackSources: effects.attackSources,
+        additionalSources: effects.additionalSources,
+        speedSources: effects.speedSources,
+        damageMultiplierSources: effects.damageMultiplierSources,
+        resistanceReduction: effects.modifiers.resistanceReduction
+      }
+    };
   }
 
-  function renderState(title, state) {
-    const extraRows = state.extras.parts.map((part) => `
-      <tr>
-        <td>${escapeHtml(part.source)}</td>
-        <td>${escapeHtml(part.damageType)}</td>
-        <td>${format(part.count)}</td>
-        <td>${format(part.guaranteed)}</td>
-        <td>${format(part.expected)}</td>
-      </tr>
-    `).join("");
+  function renderOperatorSummary() {
+    const box = document.getElementById("operator-summary");
+    if (!box) return;
+    if (state.operatorId === "custom") {
+      box.innerHTML = `<p class="hint">自定义干员：三项目标数值为「基础攻击力 / 技能加攻% / 技能倍率%」；盟约与装备仍自动叠加。</p>`;
+      return;
+    }
+    const op = operators.get("degenbrecher");
+    const preset = operators.buildPreset("degenbrecher", {
+      presetStatus: state.presetStatus,
+      skill: state.skill,
+      skillLevel: state.skillLevel,
+      module: state.module,
+      moduleLevel: state.moduleLevel,
+      potential: state.potential,
+      elite: state.elite,
+      level: state.level,
+      selfOwned: state.selfOwned,
+      targetBlocked: state.targetBlocked,
+      targetTrembling: state.targetTrembling
+    });
+    const b = preset.baseAttackBreakdown;
+    box.innerHTML = `
+      <div class="summary-head"><strong>${esc(op.name)}</strong><span>${esc(op.className)} · ${esc(op.tier)} · ${esc(op.bonds.join(" / "))}</span></div>
+      <p class="summary-line"><span>特性</span>${esc(op.trait)}</p>
+      <p class="summary-line"><span>当前技能</span>${esc(preset.summary.skill)}</p>
+      <p class="summary-line"><span>天赋</span>${esc(preset.summary.talent)}</p>
+      <p class="summary-line"><span>模组</span>${esc(preset.summary.module)}</p>
+      <p class="summary-foot">基础攻击力 ${format(b.leveled)}（${esc(["精英0", "精英1", "精英2"][b.elite])} ${b.level}级）+ 潜能 ${format(b.potentialAttack)} + 模组 ${format(b.moduleAttack)}${b.selfOwnedPercent ? ` → 自持有 ×${(1 + b.selfOwnedPercent / 100).toFixed(2)}` : ""} = <strong>${format(preset.baseAttack)}</strong></p>`;
+  }
+
+  function listOrEmpty(items, emptyText) {
+    return items && items.length
+      ? `<ul>${items.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>`
+      : `<p class="muted">${esc(emptyText)}</p>`;
+  }
+
+  function chipList(items, emptyText) {
+    if (!items || !items.length) return `<span class="muted">${esc(emptyText)}</span>`;
+    return items.map((item) => `<span class="chip">${esc(item.source)} <strong>+${formatPct(item.value)}${typeof item.value === "number" ? "%" : ""}</strong></span>`).join("");
+  }
+
+  function renderMainParts(main, config) {
+    if (!main.parts.length) return "";
+    return `
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>主伤害组成</th><th>倍率</th><th>攻击力倍率</th><th>单次</th><th>次数</th><th>合计</th></tr></thead>
+          <tbody>
+            ${main.parts.map((part) => `
+              <tr>
+                <td>${esc(part.source)} <small>${esc(DAMAGE_TYPE_LABELS[part.damageType] || part.damageType)}</small></td>
+                <td>${formatPct(part.multiplier)}%</td>
+                <td>${formatPct(part.attackScale)}%</td>
+                <td>${format(part.value)}</td>
+                <td>${format(part.hits)}</td>
+                <td>${format(part.total)}</td>
+              </tr>`).join("")}
+          </tbody>
+        </table>
+      </div>`;
+  }
+
+  function renderExtras(extras) {
+    if (!extras.parts.length) return `<p class="muted">当前没有额外/周期伤害。</p>`;
+    return `
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>额外伤害来源</th><th>类型</th><th>触发</th><th>单次期望</th><th>次数</th><th>期望合计</th><th>备注</th></tr></thead>
+          <tbody>
+            ${extras.parts.map((part) => `
+              <tr>
+                <td>${esc(part.source)}</td>
+                <td>${esc(DAMAGE_TYPE_LABELS[part.damageType] || part.damageType)}</td>
+                <td>${esc(CADENCE_LABELS[part.cadence] || part.cadence)}${part.probability !== 1 ? `（${formatPct(part.probability * 100)}%）` : ""}</td>
+                <td>${format(part.expected)}</td>
+                <td>${format(part.count)}</td>
+                <td>${format(part.total)}</td>
+                <td class="note-cell">${esc(part.note || "")}</td>
+              </tr>`).join("")}
+          </tbody>
+        </table>
+      </div>`;
+  }
+
+  function renderStateBlock(title, stateKey, stateResult, config) {
+    const isSkill = stateKey === "skill";
+    const intervalLabel = isSkill && config.skillDuration ? `技能时长 ${format(config.skillDuration)} 秒` : `攻击间隔 ${format(stateResult.interval)} 秒`;
+    const dpsLabel = isSkill ? "技能期 DPS" : "平 A DPS";
+    const dphLabel = isSkill ? "单次技能总伤" : "每轮普攻 DPH";
     return `
       <div class="result-block">
-        <h3>${escapeHtml(title)}</h3>
-        <div class="result-grid">
-          <div class="metric metric--main"><span class="label">主攻击 DPH</span><strong>${format(state.main.dph)}</strong></div>
-          <div class="metric"><span class="label">附加伤害 DPH</span><strong>${format(state.extras.dph)}</strong></div>
-          <div class="metric"><span class="label">总 DPH</span><strong>${format(state.dph)}</strong></div>
-          <div class="metric metric--warn"><span class="label">DPS</span><strong>${format(state.dps)}</strong></div>
+        <h3>${esc(title)} <span class="tag">${esc(intervalLabel)}</span></h3>
+        <div class="result-grid result-grid--4">
+          <div class="metric metric--main"><span class="label">${dphLabel}</span><strong>${format(stateResult.dph)}</strong></div>
+          <div class="metric"><span class="label">主伤害 DPH</span><strong>${format(stateResult.main.dph)}</strong></div>
+          <div class="metric"><span class="label">额外伤害 DPH</span><strong>${format(stateResult.extras.dph)}</strong></div>
+          <div class="metric metric--warn"><span class="label">${dpsLabel}</span><strong>${format(stateResult.dps)}</strong></div>
         </div>
-        <p class="footer-note">攻击力 ${format(state.attackPower)} · ${state.main.hits} 段 · 攻击间隔 ${format(state.interval)} 秒</p>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>附加来源</th><th>类型</th><th>次数</th><th>必现值</th><th>期望值</th></tr></thead>
-            <tbody>${extraRows || `<tr><td colspan="5" class="muted">无附加伤害</td></tr>`}</tbody>
-          </table>
+        <p class="footer-note">最终攻击力 ${format(stateResult.attackPower)} · 主伤害命中 ${format(stateResult.main.hits)} 次 · 每击 ${format(stateResult.main.perHit)} · 持续伤害 ${format(stateResult.dotDps)}/秒${stateResult.interval ? ` · 间隔 ${format(stateResult.interval)} 秒` : ""}</p>
+        ${renderMainParts(stateResult.main, config)}
+        <div class="table-wrap" style="margin-top: 10px">
+          <h4>额外 / 周期伤害</h4>
+          ${renderExtras(stateResult.extras)}
         </div>
       </div>`;
   }
@@ -321,88 +730,170 @@
   function renderResults(result) {
     const container = document.getElementById("result-content");
     if (!result.valid) {
-      container.innerHTML = `<div class="notice notice--danger"><strong>输入有误</strong>${renderList(result.errors, "请检查输入。")}</div>`;
+      container.innerHTML = `<div class="notice notice--danger"><strong>输入有误</strong>${listOrEmpty(result.errors, "请检查输入。")}</div>`;
       return;
     }
+    const config = result.config;
+    const normalBreak = result.normal.attackBreakdown;
+    const skillBreak = result.skill.attackBreakdown;
+    const meta = config.meta || {};
+    const attackSources = meta.attackSources || [];
+    const additionalSources = meta.additionalSources || [];
+    const speedSources = meta.speedSources || [];
+    const multiplierSources = meta.damageMultiplierSources || [];
+    const multiplierProduct = config.modifiers.damageMultipliers.reduce((total, item) => total * (typeof item === "number" ? item : Number(item.value)), 1);
+
     container.innerHTML = `
-      <div class="result-grid">
-        <div class="metric"><span class="label">平A最终攻击力</span><strong>${format(result.attackPower.normal)}</strong></div>
-        <div class="metric metric--main"><span class="label">技能最终攻击力</span><strong>${format(result.attackPower.skill)}</strong></div>
+      <div class="formula-card">
+        <div class="formula-line">
+          <span>基础攻击力</span><strong>${format(normalBreak.base)}</strong>
+          <small>白值 ${format(normalBreak.rawBaseAttack)} + 平加 ${format(normalBreak.baseAttackFlat)}</small>
+        </div>
+        <div class="formula-op">×</div>
+        <div class="formula-line">
+          <span>攻击力加成</span><strong>+${formatPct(normalBreak.attackPercent)}%</strong>
+          <small>技能加攻 ${formatPct(num(config.skillAttackBonus))}% 已加入加算组</small>
+        </div>
+        <div class="formula-op">+</div>
+        <div class="formula-line">
+          <span>附加攻击力</span><strong>${format(normalBreak.additionalAttack)}</strong>
+          <small>阿戈尔吞噬 / 鼓舞等最终加算</small>
+        </div>
+        <div class="formula-op">=</div>
+        <div class="formula-line formula-line--result">
+          <span>平 A 最终攻击力 / 技能最终攻击力</span>
+          <strong>${format(result.attackPower.normal)} / ${format(result.attackPower.skill)}</strong>
+          <small>技能倍率：${config.normalMainParts || config.skillMainParts ? "见下表各段" : `${formatPct(config.skillAttackMultiplier)}%`}</small>
+        </div>
       </div>
-      ${renderState("平A状态", result.normal)}
-      ${renderState("技能状态", result.skill)}
+
+      <div class="source-grid">
+        <div class="source-box">
+          <h4>攻击力加成来源（加算组）</h4>
+          <div class="chip-row">${chipList(attackSources, "无")}</div>
+          <p class="hint">技能加攻 +${formatPct(num(config.skillAttackBonus))}%${config.skillAttackBonus ? "" : "（当前技能无加攻）"}</p>
+        </div>
+        <div class="source-box">
+          <h4>附加攻击力来源（最终加算）</h4>
+          <div class="chip-row">${additionalSources.length ? additionalSources.map((item) => `<span class="chip">${esc(item.source)} <strong>+${format(item.value)}</strong></span>`).join("") : `<span class="muted">无</span>`}</div>
+        </div>
+        <div class="source-box">
+          <h4>“造成的伤害提高”乘区（抗性后乘算）</h4>
+          <div class="chip-row">${multiplierSources.length ? multiplierSources.map((item) => `<span class="chip">${esc(item.source)} <strong>×${format(item.value)}</strong></span>`).join("") : `<span class="muted">无</span>`}</div>
+          <p class="hint">合计 ×${format(multiplierProduct)}；多个精准狙击镜等互相独立乘算。</p>
+        </div>
+        <div class="source-box">
+          <h4>攻速来源</h4>
+          <div class="chip-row">${speedSources.length ? speedSources.map((item) => `<span class="chip">${esc(item.source)} <strong>${typeof item.value === "number" ? `${item.value > 0 ? "+" : ""}${item.value}` : esc(item.value)}</strong></span>`).join("") : `<span class="muted">无</span>`}</div>
+        </div>
+      </div>
+
+      ${renderStateBlock("平 A 状态", "normal", result.normal, config)}
+      ${renderStateBlock("技能状态", "skill", result.skill, config)}
+
       <div class="result-block">
         <h3>计算假设</h3>
-        <div class="notice notice--good">${renderList(result.assumptions, "没有额外假设。")}</div>
+        <div class="notice notice--good">${listOrEmpty(result.assumptions, "没有额外假设。")}</div>
       </div>
       <div class="result-block">
         <h3>未计入效果</h3>
-        <div class="notice">${renderList(result.omittedEffects, "当前选择的盟约和装备都已接入计算。")}</div>
+        <div class="notice">${listOrEmpty(result.omittedEffects, "当前选择没有需要提示的未计入效果。")}</div>
       </div>`;
   }
 
-  function readConfigSnapshot(form) {
+  function update() {
+    renderOperatorSummary();
+    const config = buildConfig();
+    const result = calculator.calculate(config);
+    renderResults(result);
+  }
+
+  function handleFormEvent(event) {
+    const element = event.target;
+    if (!element || !element.matches("input, select")) return;
+    const previousOperator = state.operatorId;
+    const previousStatus = state.presetStatus;
+    applyControl(element);
+
+    if (element.dataset.alliance !== undefined) {
+      renderAllianceList();
+      renderConditionFields();
+      update();
+      return;
+    }
+    if (element.dataset.op === "operatorId") {
+      if (state.operatorId === "degenbrecher" && previousOperator !== "degenbrecher") {
+        applyPresetDefaults(state.presetStatus);
+      }
+      renderOperatorFields();
+      update();
+      return;
+    }
+    if (element.dataset.op === "presetStatus") {
+      if (previousStatus !== state.presetStatus) applyPresetDefaults(state.presetStatus);
+      renderOperatorFields();
+      update();
+      return;
+    }
+    if (element.dataset.op === "skill" || element.dataset.op === "module") {
+      renderOperatorFields();
+      update();
+      return;
+    }
+    if (element.dataset.custom !== undefined || element.dataset.target !== undefined ||
+        element.dataset.ts !== undefined || element.dataset.adv !== undefined ||
+        element.dataset.equip !== undefined || element.dataset.ultimate !== undefined ||
+        element.dataset.condition !== undefined ||
+        element.dataset.op !== undefined) {
+      update();
+    }
+  }
+
+  function snapshot() {
     return {
       dataVersion: rules.DATA_VERSION,
-      operatorName: form.elements.operatorName.value,
-      fields: Object.fromEntries([...form.elements].filter((element) => element.name).map((element) => [element.name, element.value])),
-      alliances: selectedAlliances(form),
-      conditions: readConditions(form)
+      state
     };
   }
 
-  function restoreConfig(form, snapshot) {
-    if (snapshot.dataVersion !== rules.DATA_VERSION) {
-      throw new Error(`配置版本 ${snapshot.dataVersion || "未知"} 与当前版本不一致`);
+  function restore(data) {
+    if (!data || data.dataVersion !== rules.DATA_VERSION || !data.state) {
+      throw new Error("配置版本与当前数据版本不一致");
     }
-    if (snapshot.fields) {
-      Object.entries(snapshot.fields).forEach(([name, value]) => {
-        if (form.elements[name]) {
-          form.elements[name].value = value;
-        }
-      });
-    }
-    form.querySelectorAll('input[name="alliance"]').forEach((input) => {
-      input.checked = snapshot.alliances?.includes(input.value);
+    Object.assign(state, JSON.parse(JSON.stringify(data.state)));
+    renderShell();
+    bindButtons();
+    update();
+  }
+
+  function bindButtons() {
+    const copyButton = document.getElementById("copy-config");
+    const pasteButton = document.getElementById("paste-config");
+    if (!copyButton || !pasteButton) return;
+    copyButton.addEventListener("click", async () => {
+      const status = document.getElementById("config-status");
+      try {
+        await navigator.clipboard.writeText(JSON.stringify(snapshot(), null, 2));
+        status.textContent = "已复制当前配置。";
+      } catch {
+        status.textContent = "复制失败：请检查浏览器剪贴板权限。";
+      }
     });
-    renderConditionFields(form);
-    Object.entries(snapshot.conditions || {}).forEach(([key, value]) => {
-      const input = form.querySelector(`[data-condition="${CSS.escape(key)}"]`);
-      if (input) {
-        if (input.type === "checkbox") input.checked = Boolean(value);
-        else input.value = value;
+    pasteButton.addEventListener("click", async () => {
+      const status = document.getElementById("config-status");
+      try {
+        const data = JSON.parse(await navigator.clipboard.readText());
+        restore(data);
+        document.getElementById("config-status").textContent = "已恢复配置。";
+      } catch (error) {
+        status.textContent = `恢复失败：${error.message}`;
       }
     });
   }
 
-  function update(form) {
-    renderConditionFields(form);
-    renderResults(calculator.calculate(buildConfig(form)));
-  }
-
   renderShell();
-  const form = document.getElementById("calculator-form");
-  form.addEventListener("input", () => update(form));
-  form.addEventListener("change", () => update(form));
-  document.getElementById("copy-config").addEventListener("click", async () => {
-    const status = document.getElementById("config-status");
-    try {
-      await navigator.clipboard.writeText(JSON.stringify(readConfigSnapshot(form), null, 2));
-      status.textContent = "已复制当前配置。";
-    } catch {
-      status.textContent = "复制失败，请检查浏览器剪贴板权限。";
-    }
-  });
-  document.getElementById("paste-config").addEventListener("click", async () => {
-    const status = document.getElementById("config-status");
-    try {
-      const snapshot = JSON.parse(await navigator.clipboard.readText());
-      restoreConfig(form, snapshot);
-      update(form);
-      status.textContent = "已恢复配置。";
-    } catch (error) {
-      status.textContent = `恢复失败：${error.message}`;
-    }
-  });
-  update(form);
+  bindButtons();
+  app.addEventListener("input", handleFormEvent);
+  app.addEventListener("change", handleFormEvent);
+  update();
 })(window);

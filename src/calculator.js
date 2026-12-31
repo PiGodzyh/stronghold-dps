@@ -9,14 +9,30 @@
 
   function emptyModifiers() {
     return {
-      attackFlat: 0,
+      baseAttackFlat: 0,
       attackPercent: 0,
-      finalDamagePercent: 0,
-      attackMultipliers: [],
+      additionalAttack: 0,
+      attackSpeed: 0,
+      attackSpeedSkillMultiplier: 1,
+      attackScale: { normal: 1, skill: 1 },
       damageMultipliers: [],
-      attackSpeedPercent: 0,
-      fixedPenetration: {},
-      percentPenetration: {}
+      skillDamageMultipliers: [],
+      fixedPenetration: { physical: 0, arts: 0, elemental: 0 },
+      percentPenetration: { physical: 0, arts: 0, elemental: 0 },
+      resistanceReduction: { physical: 0, arts: 0, elemental: 0 },
+      weakpoint: { normal: false, skill: false }
+    };
+  }
+
+  function emptyStateModifiers() {
+    return {
+      attackPercent: 0,
+      attackSpeed: 0,
+      attackScale: 1,
+      damageMultipliers: [],
+      fixedPenetration: { physical: 0, arts: 0, elemental: 0 },
+      percentPenetration: { physical: 0, arts: 0, elemental: 0 },
+      weakpoint: false
     };
   }
 
@@ -33,238 +49,369 @@
       skillHits: 1,
       normalDamageType: "physical",
       skillDamageType: "physical",
+      normalAttackScale: 100,
+      skillAttackScale: 100,
+      normalMainParts: null,
+      skillMainParts: null,
       target: {
         defense: 0,
         artsResistance: 0,
         elementalResistance: 0
       },
       modifiers: emptyModifiers(),
+      stateModifiers: {
+        normal: emptyStateModifiers(),
+        skill: emptyStateModifiers()
+      },
       extraDamage: [],
       assumptions: [],
       omittedEffects: []
     };
   }
 
-  function numberOr(value, fallback) {
+  function toNumber(value, fallback) {
     return Number.isFinite(Number(value)) ? Number(value) : fallback;
   }
 
-  function validate(config) {
-    const errors = [];
-    const requiredNonNegative = [
-      ["baseAttack", config.baseAttack],
-      ["skillAttackBonus", config.skillAttackBonus],
-      ["skillAttackMultiplier", config.skillAttackMultiplier],
-      ["normalHits", config.normalHits],
-      ["skillHits", config.skillHits],
-      ["target.defense", config.target?.defense],
-      ["target.artsResistance", config.target?.artsResistance],
-      ["target.elementalResistance", config.target?.elementalResistance]
-    ];
-
-    requiredNonNegative.forEach(([name, value]) => {
-      if (!Number.isFinite(Number(value)) || Number(value) < 0) {
-        errors.push(`${name} 必须是非负数字`);
-      }
-    });
-
-    ["normalDamageType", "skillDamageType"].forEach((name) => {
-      if (!DAMAGE_TYPES.includes(config[name])) {
-        errors.push(`${name} 不是支持的伤害类型`);
-      }
-    });
-
-    ["normalInterval", "skillInterval", "skillDuration"].forEach((name) => {
-      if (config[name] !== null && config[name] !== undefined &&
-          (!Number.isFinite(Number(config[name])) || Number(config[name]) <= 0)) {
-        errors.push(`${name} 必须是正数`);
-      }
-    });
-
-    ["normalHits", "skillHits", "skillAttackCount"].forEach((name) => {
-      if (config[name] !== null && config[name] !== undefined &&
-          (!Number.isInteger(Number(config[name])) || Number(config[name]) <= 0)) {
-        errors.push(`${name} 必须是正整数`);
-      }
-    });
-
-    const modifiers = config.modifiers || emptyModifiers();
-    ["attackFlat", "attackPercent", "finalDamagePercent", "attackSpeedPercent"].forEach((name) => {
-      if (!Number.isFinite(Number(modifiers[name])) || Number(modifiers[name]) < 0) {
-        errors.push(`modifiers.${name} 必须是非负数字`);
-      }
-    });
-    if (100 + Number(modifiers.attackSpeedPercent) <= 0) {
-      errors.push("有效攻速必须大于 0");
-    }
-
-    (config.extraDamage || []).forEach((part, index) => {
-      if (!DAMAGE_TYPES.includes(part.damageType)) {
-        errors.push(`extraDamage[${index}].damageType 不是支持的伤害类型`);
-      }
-      if (!Number.isFinite(Number(part.probability)) ||
-          Number(part.probability) < 0 || Number(part.probability) > 1) {
-        errors.push(`extraDamage[${index}].probability 必须在 0 到 1 之间`);
-      }
-    });
-
-    return errors;
+  function sumPenetration(base, extra) {
+    return {
+      physical: toNumber(base?.physical, 0) + toNumber(extra?.physical, 0),
+      arts: toNumber(base?.arts, 0) + toNumber(extra?.arts, 0),
+      elemental: toNumber(base?.elemental, 0) + toNumber(extra?.elemental, 0)
+    };
   }
 
-  function effectiveResistance(value, fixed, percent) {
-    return Math.max(0, (value - fixed) * (1 - percent / 100));
+  function multiplierValue(entry) {
+    return typeof entry === "number" ? entry : toNumber(entry?.value, 1);
   }
 
-  function resolveAttackPower(config, skill) {
-    const modifiers = config.modifiers || emptyModifiers();
-    const skillBonus = skill ? Number(config.skillAttackBonus) : 0;
-    const attackBeforePercent = Number(config.baseAttack) + Number(modifiers.attackFlat);
-    const selfMultiplier = 1 + (Number(modifiers.attackPercent) + skillBonus) / 100;
-    const externalMultiplier = (modifiers.attackMultipliers || [])
-      .reduce((product, multiplier) => product * Number(multiplier), 1);
-    return attackBeforePercent * selfMultiplier * externalMultiplier;
+  function product(entries) {
+    return (entries || []).reduce((total, entry) => total * multiplierValue(entry), 1);
   }
 
-  function resolveInterval(baseInterval, modifiers) {
-    if (baseInterval === null || baseInterval === undefined) {
+  function normalizeModifiers(input) {
+    const base = emptyModifiers();
+    const modifiers = { ...base, ...(input || {}) };
+    modifiers.attackScale = { ...base.attackScale, ...(input?.attackScale || {}) };
+    modifiers.fixedPenetration = { ...base.fixedPenetration, ...(input?.fixedPenetration || {}) };
+    modifiers.percentPenetration = { ...base.percentPenetration, ...(input?.percentPenetration || {}) };
+    modifiers.resistanceReduction = { ...base.resistanceReduction, ...(input?.resistanceReduction || {}) };
+    modifiers.weakpoint = { ...base.weakpoint, ...(input?.weakpoint || {}) };
+    modifiers.damageMultipliers = input?.damageMultipliers || [];
+    modifiers.skillDamageMultipliers = input?.skillDamageMultipliers || [];
+    return modifiers;
+  }
+
+  function normalizeStateModifiers(input) {
+    const base = emptyStateModifiers();
+    const modifiers = { ...base, ...(input || {}) };
+    modifiers.fixedPenetration = { ...base.fixedPenetration, ...(input?.fixedPenetration || {}) };
+    modifiers.percentPenetration = { ...base.percentPenetration, ...(input?.percentPenetration || {}) };
+    modifiers.damageMultipliers = input?.damageMultipliers || [];
+    return modifiers;
+  }
+
+  function resolveModifiers(config, state) {
+    const modifiers = normalizeModifiers(config.modifiers);
+    const extra = normalizeStateModifiers(config.stateModifiers?.[state]);
+    const isSkill = state === "skill";
+    return {
+      baseAttackFlat: toNumber(modifiers.baseAttackFlat, 0),
+      attackPercent: toNumber(modifiers.attackPercent, 0) +
+        (isSkill ? toNumber(config.skillAttackBonus, 0) : 0) +
+        toNumber(extra.attackPercent, 0),
+      additionalAttack: toNumber(modifiers.additionalAttack, 0),
+      attackSpeed: toNumber(modifiers.attackSpeed, 0) + toNumber(extra.attackSpeed, 0),
+      attackSpeedSkillMultiplier: toNumber(modifiers.attackSpeedSkillMultiplier, 1),
+      attackScale: toNumber(modifiers.attackScale[state], 1) * toNumber(extra.attackScale, 1),
+      damageMultipliers: [
+        ...modifiers.damageMultipliers,
+        ...(isSkill ? modifiers.skillDamageMultipliers : []),
+        ...extra.damageMultipliers
+      ],
+      fixedPenetration: sumPenetration(modifiers.fixedPenetration, extra.fixedPenetration),
+      percentPenetration: sumPenetration(modifiers.percentPenetration, extra.percentPenetration),
+      resistanceReduction: sumPenetration(modifiers.resistanceReduction, extra.resistanceReduction),
+      weakpoint: Boolean(modifiers.weakpoint[state] || extra.weakpoint)
+    };
+  }
+
+  function effectiveResistance(value, reduction, fixed, percent, allowNegative) {
+    const raw = ((value - reduction) - fixed) * (1 - percent / 100);
+    return allowNegative ? raw : Math.max(0, raw);
+  }
+
+  function resolveAttackPower(config, state) {
+    const modifiers = resolveModifiers(config, state);
+    const rawBaseAttack = toNumber(config.baseAttack, 0);
+    const base = rawBaseAttack + modifiers.baseAttackFlat;
+    const attackPercent = modifiers.attackPercent;
+    const additionalAttack = modifiers.additionalAttack;
+    const value = base * (1 + attackPercent / 100) + additionalAttack;
+    return {
+      base,
+      rawBaseAttack,
+      baseAttackFlat: modifiers.baseAttackFlat,
+      attackPercent,
+      additionalAttack,
+      value
+    };
+  }
+
+  function resolveInterval(baseInterval, state, modifiers) {
+    if (baseInterval === null || baseInterval === undefined || baseInterval === "") {
       return null;
     }
-    const speed = 100 + Number(modifiers.attackSpeedPercent || 0);
-    return Number(baseInterval) * 100 / speed;
+    const speed = Math.min(600, Math.max(20, 100 + toNumber(modifiers.attackSpeed, 0)));
+    let interval = Number(baseInterval) * 100 / speed;
+    if (state === "skill" && toNumber(modifiers.attackSpeedSkillMultiplier, 1) > 0) {
+      interval /= toNumber(modifiers.attackSpeedSkillMultiplier, 1);
+    }
+    return interval;
   }
 
-  function mitigate(baseDamage, damageType, config) {
-    const target = config.target;
-    const modifiers = config.modifiers || emptyModifiers();
-    const fixed = Number(modifiers.fixedPenetration?.[damageType] || 0);
-    const percent = Number(modifiers.percentPenetration?.[damageType] || 0);
+  function mitigateWith(baseDamage, damageType, target, modifiers) {
+    const fixed = toNumber(modifiers.fixedPenetration?.[damageType], 0);
+    const percent = toNumber(modifiers.percentPenetration?.[damageType], 0);
+    const reduction = toNumber(modifiers.resistanceReduction?.[damageType], 0);
 
     if (damageType === "true") {
       return baseDamage;
     }
     if (damageType === "physical") {
-      const defense = effectiveResistance(Number(target.defense), fixed, percent);
+      const defense = effectiveResistance(toNumber(target.defense, 0), reduction, fixed, percent, false);
       return Math.max(baseDamage - defense, baseDamage * 0.05);
     }
     if (damageType === "arts") {
-      const resistance = effectiveResistance(Number(target.artsResistance), fixed, percent);
+      const resistance = effectiveResistance(toNumber(target.artsResistance, 0), reduction, fixed, percent, true);
       return Math.max(baseDamage * (1 - resistance / 100), baseDamage * 0.05);
     }
-    const resistance = effectiveResistance(Number(target.elementalResistance), fixed, percent);
+    const resistance = effectiveResistance(toNumber(target.elementalResistance, 0), reduction, fixed, percent, true);
     return Math.max(baseDamage * (1 - resistance / 100), baseDamage * 0.05);
   }
 
-  function resolveDamagePart(part, context) {
-    const baseValue = part.base === "flat"
-      ? Number(part.flatValue || 0)
-      : part.base === "baseAttack"
-        ? Number(context.baseAttack)
-        : Number(context.attackPower);
-    const skillMultiplier = part.usesSkillMultiplier ? Number(context.skillMultiplier) / 100 : 1;
-    const raw = (baseValue * Number(part.multiplier || 0) / 100) * skillMultiplier;
-    const mitigated = mitigate(raw, part.damageType, context.config);
-    const modifiers = context.config.modifiers || {};
-    const finalDamagePercent = part.ignoreFinalDamage
-      ? 0
-      : Number(modifiers.finalDamagePercent || 0);
-    const damageMultiplier = (modifiers.damageMultipliers || [])
-      .reduce((product, multiplier) => product * Number(multiplier), 1);
-    const value = mitigated * (1 + finalDamagePercent / 100) * damageMultiplier;
-    const probability = Number(part.probability ?? 1);
+  function mitigate(baseDamage, damageType, config) {
+    return mitigateWith(baseDamage, damageType, config.target || {}, resolveModifiers(config, "normal"));
+  }
+
+  function mitigateMain(raw, damageType, config, modifiers) {
+    const target = config.target || {};
+    const mitigated = mitigateWith(raw, damageType, target, modifiers);
+    if (!modifiers.weakpoint || (damageType !== "physical" && damageType !== "arts")) {
+      return { value: mitigated, damageType };
+    }
+    const physical = mitigateWith(raw, "physical", target, modifiers);
+    const arts = mitigateWith(raw, "arts", target, modifiers);
+    return arts > physical
+      ? { value: arts, damageType: "arts" }
+      : { value: physical, damageType: "physical" };
+  }
+
+  function resolveMainPart(part, context) {
+    const raw = context.attackPower * toNumber(part.multiplier, 0) / 100 *
+      (toNumber(part.attackScale, 100) / 100) * context.modifiers.attackScale;
+    const damageType = part.damageType || context.damageType;
+    const resolved = mitigateMain(raw, damageType, context.config, context.modifiers);
+    const value = resolved.value * product(context.modifiers.damageMultipliers);
+    const hits = toNumber(part.hits, 1);
     return {
-      source: part.source || "未命名伤害",
-      damageType: part.damageType,
+      source: part.source || "主伤害",
+      damageType: resolved.damageType,
+      originalDamageType: damageType,
+      multiplier: toNumber(part.multiplier, 0),
+      attackScale: toNumber(part.attackScale, 100),
       raw,
       value,
-      probability,
-      expected: value * probability,
-      hits: Number(part.hits || 1),
-      triggerUnit: part.triggerUnit || "perAttack"
+      hits,
+      total: value * hits
     };
   }
 
-  function calculateState(config, state) {
-    const skill = state === "skill";
-    const damageType = skill ? config.skillDamageType : config.normalDamageType;
-    const hits = Number(skill ? config.skillHits : config.normalHits);
-    const skillMultiplier = skill ? Number(config.skillAttackMultiplier) : 100;
-    const attackPower = resolveAttackPower(config, skill);
-    const mainPart = {
-      source: skill ? "技能主攻击" : "平A主攻击",
-      damageType,
-      base: "finalAttack",
-      multiplier: skillMultiplier,
-      flatValue: 0,
-      probability: 1,
-      usesSkillMultiplier: false
+  function resolveExtraPart(part, context) {
+    const baseValue = part.base === "flat"
+      ? toNumber(part.flatValue, 0)
+      : context.attackPower;
+    const raw = baseValue * toNumber(part.multiplier, 0) / 100;
+    const mitigated = mitigateWith(raw, part.damageType, context.config.target || {}, context.modifiers);
+    const useDamageMultipliers = part.useDamageMultipliers !== false;
+    const multiplierProduct = useDamageMultipliers ? product(context.modifiers.damageMultipliers) : 1;
+    const value = mitigated * multiplierProduct;
+    const probability = toNumber(part.probability ?? 1, 1);
+    const hits = toNumber(part.hits ?? 1, 1);
+    const stacks = toNumber(part.stacks ?? 1, 1);
+    const cadence = part.cadence || part.triggerUnit || "perHit";
+    let count = hits * stacks;
+    if (cadence === "perHit") {
+      count = context.totalMainHits * hits * stacks;
+    }
+    const expected = value * probability;
+    return {
+      source: part.source || "额外伤害",
+      damageType: part.damageType,
+      base: part.base || "attack",
+      multiplier: toNumber(part.multiplier, 0),
+      raw,
+      value,
+      probability,
+      expected,
+      hits,
+      stacks,
+      cadence,
+      count,
+      guaranteed: value * count,
+      total: expected * count,
+      useDamageMultipliers,
+      note: part.note || ""
     };
-    const main = resolveDamagePart(mainPart, {
+  }
+
+  function getMainParts(config, state) {
+    const isSkill = state === "skill";
+    const declared = isSkill ? config.skillMainParts : config.normalMainParts;
+    if (Array.isArray(declared) && declared.length) {
+      return declared;
+    }
+    return [{
+      multiplier: isSkill ? config.skillAttackMultiplier : 100,
+      attackScale: isSkill ? config.skillAttackScale : config.normalAttackScale,
+      hits: isSkill ? config.skillHits : config.normalHits,
+      damageType: isSkill ? config.skillDamageType : config.normalDamageType
+    }];
+  }
+
+  function calculateState(config, state) {
+    const isSkill = state === "skill";
+    const modifiers = resolveModifiers(config, state);
+    const attack = resolveAttackPower(config, state);
+    const damageType = isSkill ? config.skillDamageType : config.normalDamageType;
+    const mainParts = getMainParts(config, state);
+    const totalMainHits = mainParts.reduce((total, part) => total + toNumber(part.hits, 1), 0);
+
+    const mainDetails = mainParts.map((part) => resolveMainPart(part, {
       config,
-      attackPower,
-      baseAttack: config.baseAttack,
-      skillMultiplier
-    });
-    const mainDph = main.value * hits;
+      state,
+      attackPower: attack.value,
+      modifiers,
+      damageType
+    }));
+    const mainDph = mainDetails.reduce((total, part) => total + part.total, 0);
+
     const extraParts = [];
     let extraDph = 0;
-
+    let dotDps = 0;
     for (const part of config.extraDamage || []) {
       if (part.enabled === false) {
         continue;
       }
-      const resolved = resolveDamagePart(part, {
+      if (part.skillOnly && !isSkill) {
+        continue;
+      }
+      if (part.normalOnly && isSkill) {
+        continue;
+      }
+      const resolved = resolveExtraPart(part, {
         config,
-        attackPower,
-        baseAttack: config.baseAttack,
-        skillMultiplier
+        state,
+        attackPower: attack.value,
+        modifiers,
+        totalMainHits
       });
-      const triggerCount = resolved.triggerUnit === "perHit" ? hits : 1;
-      const count = triggerCount * resolved.hits;
-      const expected = resolved.expected * count;
-      extraDph += expected;
-      extraParts.push({
-        ...resolved,
-        count,
-        guaranteed: resolved.value * count,
-        expected
-      });
+      if (resolved.cadence === "perSecond") {
+        dotDps += resolved.total;
+      } else {
+        extraDph += resolved.total;
+      }
+      extraParts.push(resolved);
     }
 
     const dph = mainDph + extraDph;
-    const baseInterval = skill ? config.skillInterval : config.normalInterval;
-    const interval = resolveInterval(baseInterval, config.modifiers || emptyModifiers());
-    const attackCount = skill ? config.skillAttackCount : null;
-    const duration = skill ? config.skillDuration : null;
-    const dps = attackCount && duration
-      ? dph * attackCount / duration
-      : interval
-        ? dph / interval
-        : null;
+    const baseInterval = isSkill ? config.skillInterval : config.normalInterval;
+    const interval = resolveInterval(baseInterval, state, modifiers);
+    let hitDps = null;
+    if (isSkill && config.skillDuration !== null && config.skillDuration !== undefined && config.skillDuration !== "") {
+      const count = Math.max(1, toNumber(config.skillAttackCount, 1));
+      hitDps = dph * count / Number(config.skillDuration);
+    } else if (interval) {
+      hitDps = dph / interval;
+    }
+    const dps = hitDps === null ? null : hitDps + dotDps;
 
     return {
-      attackPower,
+      attackPower: attack.value,
+      attackBreakdown: attack,
       main: {
+        perHit: mainDetails[0]?.value ?? 0,
         dph: mainDph,
-        perHit: main.value,
+        hits: totalMainHits,
         damageType,
-        hits
+        parts: mainDetails
       },
       extras: {
         dph: extraDph,
+        dotDps,
         parts: extraParts
       },
       dph,
       interval,
+      hitDps,
+      dotDps,
       dps
     };
   }
 
+  function validate(config) {
+    const errors = [];
+    ["baseAttack", "skillAttackBonus", "skillAttackMultiplier"].forEach((name) => {
+      if (!Number.isFinite(Number(config[name])) || Number(config[name]) < 0) {
+        errors.push(`${name} 必须是非负数字`);
+      }
+    });
+    ["target.defense", "target.artsResistance", "target.elementalResistance"].forEach((name) => {
+      const value = name.split(".").reduce((obj, key) => obj?.[key], config);
+      if (!Number.isFinite(Number(value)) || Number(value) < 0) {
+        errors.push(`${name} 必须是非负数字`);
+      }
+    });
+    ["normalDamageType", "skillDamageType"].forEach((name) => {
+      if (!DAMAGE_TYPES.includes(config[name])) {
+        errors.push(`${name} 不是支持的伤害类型`);
+      }
+    });
+    ["normalInterval", "skillInterval", "skillDuration"].forEach((name) => {
+      if (config[name] !== null && config[name] !== undefined && config[name] !== "" &&
+          (!Number.isFinite(Number(config[name])) || Number(config[name]) <= 0)) {
+        errors.push(`${name} 必须是正数`);
+      }
+    });
+    ["normalHits", "skillHits", "skillAttackCount"].forEach((name) => {
+      if (config[name] !== null && config[name] !== undefined && config[name] !== "" &&
+          (!Number.isInteger(Number(config[name])) || Number(config[name]) <= 0)) {
+        errors.push(`${name} 必须是正整数`);
+      }
+    });
+    (config.extraDamage || []).forEach((part, index) => {
+      if (!DAMAGE_TYPES.includes(part.damageType)) {
+        errors.push(`extraDamage[${index}].damageType 不是支持的伤害类型`);
+      }
+      if (!Number.isFinite(Number(part.probability ?? 1)) ||
+          Number(part.probability ?? 1) < 0 || Number(part.probability ?? 1) > 1) {
+        errors.push(`extraDamage[${index}].probability 必须在 0 到 1 之间`);
+      }
+    });
+    return errors;
+  }
+
   function calculate(input) {
+    const defaults = defaultConfig();
     const config = {
-      ...defaultConfig(),
+      ...defaults,
       ...input,
-      target: { ...defaultConfig().target, ...(input.target || {}) },
-      modifiers: { ...emptyModifiers(), ...(input.modifiers || {}) }
+      target: { ...defaults.target, ...(input.target || {}) },
+      modifiers: normalizeModifiers(input.modifiers),
+      stateModifiers: {
+        normal: normalizeStateModifiers(input.stateModifiers?.normal),
+        skill: normalizeStateModifiers(input.stateModifiers?.skill)
+      }
     };
     const errors = validate(config);
     if (errors.length) {
@@ -291,6 +438,9 @@
     DAMAGE_TYPES,
     defaultConfig,
     emptyModifiers,
+    emptyStateModifiers,
+    resolveModifiers,
+    normalizeModifiers,
     validate,
     calculate,
     mitigate,

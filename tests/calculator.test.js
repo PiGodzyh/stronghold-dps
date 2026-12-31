@@ -4,6 +4,7 @@ const {
   calculate,
   emptyModifiers
 } = require("../src/calculator.js");
+const operators = require("../src/operators.js");
 
 function baseConfig(overrides = {}) {
   return {
@@ -24,6 +25,10 @@ function baseConfig(overrides = {}) {
       elementalResistance: 0
     },
     modifiers: emptyModifiers(),
+    stateModifiers: {
+      normal: { attackPercent: 0, attackSpeed: 0, attackScale: 1, damageMultipliers: [], fixedPenetration: {}, percentPenetration: {} },
+      skill: { attackPercent: 0, attackSpeed: 0, attackScale: 1, damageMultipliers: [], fixedPenetration: {}, percentPenetration: {} }
+    },
     extraDamage: [],
     assumptions: [],
     omittedEffects: [],
@@ -50,12 +55,22 @@ test("applies physical defense and 5 percent floor", () => {
   assert.equal(floored.normal.main.dph, 5);
 });
 
-test("applies arts, elemental, and true damage", () => {
+test("applies arts, elemental, negative resistance, and true damage", () => {
   const arts = calculate(baseConfig({
     normalDamageType: "arts",
     target: { defense: 0, artsResistance: 50, elementalResistance: 0 }
   }));
   assert.equal(arts.normal.main.dph, 50);
+
+  const negative = calculate(baseConfig({
+    normalDamageType: "arts",
+    target: { defense: 0, artsResistance: 20, elementalResistance: 0 },
+    modifiers: {
+      ...emptyModifiers(),
+      resistanceReduction: { arts: 40 }
+    }
+  }));
+  assert.equal(negative.normal.main.dph, 120);
 
   const elemental = calculate(baseConfig({
     normalDamageType: "elemental",
@@ -97,45 +112,93 @@ test("calculates deterministic and probabilistic extra damage", () => {
       {
         source: "确定附加",
         damageType: "true",
-        base: "finalAttack",
+        base: "attack",
         multiplier: 20,
         probability: 1,
-        triggerUnit: "perHit"
+        cadence: "perHit"
       },
       {
         source: "概率附加",
         damageType: "arts",
-        base: "finalAttack",
+        base: "attack",
         multiplier: 50,
         probability: 0.5,
-        triggerUnit: "perAttack"
+        cadence: "perAttack"
       }
     ]
   }));
-  assert.equal(result.normal.extras.parts[0].guaranteed, 20);
-  assert.equal(result.normal.extras.parts[0].expected, 20);
-  assert.equal(result.normal.extras.parts[1].guaranteed, 50);
+  assert.equal(result.normal.extras.parts[0].value, 20);
   assert.equal(result.normal.extras.parts[1].expected, 25);
   assert.equal(result.normal.dph, 145);
 });
 
-test("uses skill attack bonus and multiplier only for skill state", () => {
+test("attack percent adds together, then additional attack is added before multiplier", () => {
   const result = calculate(baseConfig({
-    skillAttackBonus: 50,
-    skillAttackMultiplier: 200
+    baseAttack: 100,
+    skillAttackBonus: 120,
+    skillAttackMultiplier: 200,
+    modifiers: {
+      ...emptyModifiers(),
+      attackPercent: 125,
+      additionalAttack: 50
+    }
   }));
-  assert.equal(result.normal.attackPower, 100);
-  assert.equal(result.skill.attackPower, 150);
-  assert.equal(result.skill.main.dph, 300);
+  assert.equal(result.normal.attackPower, 100 * 2.25 + 50);
+  assert.equal(result.skill.attackPower, 100 * 3.45 + 50);
+  assert.equal(result.skill.main.dph, 790);
+});
+
+test("damage increase multipliers apply after resistance", () => {
+  const result = calculate(baseConfig({
+    baseAttack: 100,
+    skillAttackMultiplier: 200,
+    target: { defense: 100, artsResistance: 0, elementalResistance: 0 },
+    modifiers: {
+      ...emptyModifiers(),
+      damageMultipliers: [{ source: "谢拉格", value: 2 }]
+    }
+  }));
+  assert.equal(result.skill.main.dph, (200 - 100) * 2);
+});
+
+test("extra damage ignores skill multiplier but receives damage multipliers", () => {
+  const result = calculate(baseConfig({
+    baseAttack: 100,
+    skillAttackMultiplier: 300,
+    modifiers: {
+      ...emptyModifiers(),
+      damageMultipliers: [{ source: "维多利亚", value: 2 }]
+    },
+    extraDamage: [{
+      source: "奥术",
+      damageType: "arts",
+      multiplier: 25,
+      cadence: "perHit"
+    }]
+  }));
+  assert.equal(result.skill.main.dph, 600);
+  assert.equal(result.skill.extras.dph, 50);
+  assert.equal(result.skill.dph, 650);
+});
+
+test("weakpoint picks the higher of physical and arts", () => {
+  const result = calculate(baseConfig({
+    target: { defense: 90, artsResistance: 50, elementalResistance: 0 },
+    modifiers: {
+      ...emptyModifiers(),
+      weakpoint: { normal: true, skill: true }
+    }
+  }));
+  assert.equal(result.normal.main.dph, 50);
+  assert.equal(result.normal.main.parts[0].damageType, "arts");
 });
 
 test("calculates steady DPS and window DPS", () => {
   const steady = calculate(baseConfig({
     normalInterval: 2,
-    skillInterval: 4,
     modifiers: {
       ...emptyModifiers(),
-      attackSpeedPercent: 100
+      attackSpeed: 100
     }
   }));
   assert.equal(steady.normal.interval, 1);
@@ -148,6 +211,20 @@ test("calculates steady DPS and window DPS", () => {
   assert.equal(window.skill.dps, 40);
 });
 
+test("clamps attack speed to 20-600", () => {
+  const fast = calculate(baseConfig({
+    normalInterval: 1,
+    modifiers: { ...emptyModifiers(), attackSpeed: 1000 }
+  }));
+  assert.equal(fast.normal.interval, 100 / 600);
+
+  const slow = calculate(baseConfig({
+    normalInterval: 1,
+    modifiers: { ...emptyModifiers(), attackSpeed: -200 }
+  }));
+  assert.equal(slow.normal.interval, 5);
+});
+
 test("rejects invalid input", () => {
   const result = calculate(baseConfig({
     baseAttack: -1,
@@ -155,4 +232,57 @@ test("rejects invalid input", () => {
   }));
   assert.equal(result.valid, false);
   assert.ok(result.errors.length >= 2);
+});
+
+test("degenbrecher preset uses 卫戍协议 fixed progression and module stats", () => {
+  const elite = operators.buildPreset("degenbrecher", {
+    presetStatus: "elite",
+    skill: 3,
+    skillLevel: 7,
+    module: "Y",
+    moduleLevel: 3,
+    potential: 1
+  });
+  assert.equal(elite.baseAttack, 588 + 80);
+  assert.equal(elite.skillMainParts[0].multiplier, 200);
+  assert.equal(elite.skillMainParts[0].hits, 10);
+  assert.equal(elite.skillMainParts[1].multiplier, 300);
+  assert.equal(elite.skillDuration, 5);
+
+  const normal = operators.buildPreset("degenbrecher", {
+    presetStatus: "normal",
+    skill: 3,
+    skillLevel: 4,
+    module: "none",
+    moduleLevel: 0,
+    potential: 1
+  });
+  assert.equal(normal.baseAttack, 495);
+  assert.equal(normal.skillMainParts[0].multiplier, 180);
+});
+
+test("degenbrecher S2 gets 3 slashes when target is blocked", () => {
+  const blocked = operators.buildPreset("degenbrecher", {
+    presetStatus: "elite", skill: 2, skillLevel: 10, module: "Y", moduleLevel: 3, targetBlocked: true
+  });
+  const free = operators.buildPreset("degenbrecher", {
+    presetStatus: "elite", skill: 2, skillLevel: 10, module: "Y", moduleLevel: 3, targetBlocked: false
+  });
+  assert.equal(blocked.skillHits, 3);
+  assert.equal(free.skillHits, 2);
+  assert.equal(blocked.skillMainParts[0].multiplier, 310);
+  assert.equal(blocked.skillMainParts[0].attackScale, 160);
+});
+
+test("degenbrecher end-to-end hand calculation against 1000 defense", () => {
+  const preset = operators.buildPreset("degenbrecher", {
+    presetStatus: "elite", skill: 3, skillLevel: 7, module: "Y", moduleLevel: 3, potential: 1
+  });
+  const result = calculate({
+    ...preset,
+    target: { defense: 1000, artsResistance: 0, elementalResistance: 0 }
+  });
+  assert.equal(result.valid, true);
+  assert.ok(Math.abs(result.skill.main.dph - 19694.892) < 1e-6);
+  assert.ok(Math.abs(result.normal.main.dph - 283.2528) < 1e-6);
 });
