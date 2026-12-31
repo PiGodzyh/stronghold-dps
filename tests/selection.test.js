@@ -5,8 +5,8 @@ const operatorData = require("../src/data/operators.js");
 const rules = require("../src/rules.js");
 
 const degen = operatorData.operators.degenbrecher;
-const ground = { bonds: [], transferSlots: 1, position: "地面" };
-const high = { bonds: [], transferSlots: 1, position: "高台" };
+const ground = { bonds: [], position: "地面" };
+const high = { bonds: [], position: "高台" };
 const eq = (...ids) => ids.map((id) => ({ id, tier: "base" }));
 
 test("native bonds are always active and cannot be removed", () => {
@@ -53,17 +53,13 @@ test("every transfer-required alliance can be derived from its mapped equipment"
   }
 });
 
-test("transfer notes explain missing catalyst, missing partner, native overlap and slot cap", () => {
+test("transfer notes explain missing catalyst, missing partner and native overlap", () => {
   assert.match(selection.deriveTransfers(eq("yanKnife"), ground).notes[0], /变形同构体/);
   assert.match(selection.deriveTransfers(eq("shapeshifter"), ground).notes[0], /未搭配可转职装备/);
   assert.match(selection.deriveTransfers(eq("shapeshifter", "kazimierzFlag"), degen).notes[0], /已由干员自带/);
-  const noSlots = { ...ground, transferSlots: 0 };
-  const capped = selection.deriveTransfers(eq("shapeshifter", "yanKnife"), noSlots);
-  assert.deepEqual(capped.ids, []);
-  assert.match(capped.notes[0], /转职名额已满/);
 });
 
-test("free alliances are selected separately without transfer slots", () => {
+test("free alliances are selected separately from transfer alliances", () => {
   assert.deepEqual(selection.freeAlliances(ground).map((item) => item.id), ["skillful", "sunt"]);
   assert.deepEqual(selection.freeAlliances(high).map((item) => item.id), ["preci", "skillful", "sunt"]);
   assert.equal(selection.isFree("skillful", ground), true);
@@ -90,12 +86,11 @@ test("precision is free for high-ground operators and equipment-only for ground 
   assert.deepEqual(selection.deriveTransfers(eq("shapeshifter", "scope"), high).ids, ["preci"]);
 });
 
-test("transferSlots defaults to 1 and is configurable per operator", () => {
-  assert.equal(selection.transferSlots(undefined), 1);
-  assert.equal(selection.transferSlots({ transferSlots: 5 }), 5);
-  const flexible = { bonds: [], transferSlots: 2, position: "地面" };
-  const derived = selection.deriveTransfers(eq("shapeshifter", "yanKnife", "sargonTea"), flexible);
-  assert.deepEqual(derived.ids, ["yan", "sargon"]);
+test("multiple transfer alliances are determined by equipment without a quota", () => {
+  assert.equal("transferSlots" in selection, false);
+  const derived = selection.deriveTransfers(eq("shapeshifter", "yanKnife", "sargonTea", "agorBlade"), ground);
+  assert.deepEqual(derived.ids, ["yan", "sargon", "egir"]);
+  assert.deepEqual(derived.notes, []);
 });
 
 test("derived alliance list feeds the rules engine together with equipment effects", () => {

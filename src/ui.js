@@ -340,11 +340,10 @@
           <small>${esc(tag)}</small>
         </div>`;
     }).join("");
-    const limit = selection.transferSlots(operator);
     return `
       <div class="alliance-group-title">当前生效盟约 · ${active.length}</div>
       ${chips ? `<div class="alliance-grid">${chips}</div>` : `<p class="hint">当前没有生效中的盟约。</p>`}
-      <p class="footer-note">自带盟约来自干员配置，自动生效；转职盟约由装备自动判定——同时装备「变形同构体」与对应装备后生效（当前转职 ${transfers.ids.length} / ${limit}）。免转职盟约在下方勾选。</p>
+      <p class="footer-note">自带盟约来自干员配置，自动生效；转职盟约由装备自动判定——同时装备「变形同构体」与对应装备后生效。免转职盟约在下方勾选。</p>
       ${specialEffectsHtml()}`;
   }
 

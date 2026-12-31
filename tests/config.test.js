@@ -102,7 +102,7 @@ test("alliances declare acquire type and operators declare native bonds and tran
   const degen = operatorData.operators.degenbrecher;
   assert.equal(degen.position, "地面");
   assert.deepEqual(degen.bonds, ["kazimierz", "kjerag", "lethania"]);
-  assert.equal(degen.transferSlots, 1);
+  assert.equal("transferSlots" in degen, false);
   for (const id of degen.bonds) assert.ok(ids.has(id), `unknown native bond ${id}`);
 });
 

@@ -9,7 +9,7 @@
   }
   root.GarrisonSelection = api;
 })(typeof window !== "undefined" ? window : globalThis, function (allianceData, equipmentData) {
-  const DEFAULT_OPERATOR = { bonds: [], transferSlots: 1, position: "地面" };
+  const DEFAULT_OPERATOR = { bonds: [], position: "地面" };
   const byId = Object.fromEntries(allianceData.alliances.map((item) => [item.id, item]));
   const equipmentById = Object.fromEntries(((equipmentData && equipmentData.equipment) || []).map((item) => [item.id, item]));
   const catalystId = allianceData.transferCatalystId || "shapeshifter";
@@ -43,11 +43,6 @@
     return allianceData.alliances.filter((item) => isFree(item.id, operator));
   }
 
-  function transferSlots(operator) {
-    const value = Number(operator && operator.transferSlots);
-    return Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 1;
-  }
-
   function equipmentList(equipment) {
     return (equipment || []).filter((item) => item && item.id && item.id !== "none");
   }
@@ -61,7 +56,7 @@
     return row ? row.alliance : null;
   }
 
-  // 转职必须同时装备“变形同构体”和映射表里的搭配装备；每个转职盟约占 1 个 transferSlots 名额。
+  // 转职完全由装备决定：同时装备“变形同构体”和映射表里的搭配装备即可，不设额外名额上限。
   function deriveTransfers(equipment, operator) {
     const items = equipmentList(equipment);
     const hasCatalyst = items.some((item) => item.id === catalystId);
@@ -81,7 +76,6 @@
       return { ids, sources, notes };
     }
 
-    const limit = transferSlots(operator);
     const seen = new Set();
     for (const { item, alliance } of partners) {
       const target = byId[alliance];
@@ -91,10 +85,6 @@
       }
       if (seen.has(alliance)) continue;
       seen.add(alliance);
-      if (ids.length >= limit) {
-        notes.push(`${equipmentName(item.id)} + ${equipmentName(catalystId)}：转职名额已满（${limit} 个），【${target.name}】未计入`);
-        continue;
-      }
       ids.push(alliance);
       sources[alliance] = item.id;
     }
@@ -146,7 +136,6 @@
     acquireOf,
     isFree,
     freeAlliances,
-    transferSlots,
     deriveTransfers,
     normalizeFree,
     activeAlliances,
