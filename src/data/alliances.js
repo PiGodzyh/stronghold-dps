@@ -181,7 +181,8 @@
     {
       id: "kazimierz_six_true", owner: "kazimierz", zone: "extraDamage", when: "six",
       source: "卡西米尔 6 人·攻击附真伤", damageType: "true", multiplier: "55", cadence: "perHit",
-      note: "开启技能或部署后 30 秒内"
+      includeDirect: true,
+      note: "开启技能或部署后 30 秒内；直伤持续伤害跳数同样触发（六卡真伤本身为附加伤害，不再连锁）"
     },
     // 乌萨斯
     { id: "ursus_attack", owner: "ursus", zone: "attackPercent", source: "乌萨斯", value: "35 + 0.75 * layers" },

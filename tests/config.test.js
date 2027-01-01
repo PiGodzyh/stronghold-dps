@@ -157,11 +157,10 @@ test("alliances declare acquire type and operators declare bonds, cooperation fl
 
 test("direct damage-over-time flags mark poison ticks and non-addition triggered extras", () => {
   const byId = Object.fromEntries(allRows.map((row) => [row.id, row]));
-  for (const id of ["arcane_extra", "boneKnife_extra", "pegasusGlory_extra", "iberia_six_bounce"]) {
+  for (const id of ["arcane_extra", "boneKnife_extra", "pegasusGlory_extra", "iberia_six_bounce", "kazimierz_six_true"]) {
     assert.equal(byId[id].includeDirect, true, id);
   }
   assert.equal(byId.siracusa_six_true.includeDirect, undefined);
-  assert.equal(byId.kazimierz_six_true.includeDirect, undefined);
   assert.equal(byId.bluep_talent_poison.direct, true);
   assert.equal(byId.bluep_talent_poison.cadence, "perSecond");
 });

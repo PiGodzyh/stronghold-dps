@@ -5,6 +5,7 @@ const {
   emptyModifiers
 } = require("../src/calculator.js");
 const operators = require("../src/operators.js");
+const rules = require("../src/rules.js");
 
 function baseConfig(overrides = {}) {
   return {
@@ -482,13 +483,14 @@ test("direct damage-over-time ticks count as non-addition events for extra damag
     extraDamage: [
       { source: "神经毒素", damageType: "arts", base: "flat", flatValue: 100, cadence: "perSecond", direct: true },
       { source: "奥术", damageType: "arts", multiplier: 30, cadence: "perHit", includeDirect: true },
+      { source: "卡西米尔 6 人·攻击附真伤", damageType: "true", multiplier: 55, cadence: "perHit", includeDirect: true },
       { source: "叙拉古 6 人真伤", damageType: "true", multiplier: 10, cadence: "perHit" }
     ]
   }));
   assert.equal(result.valid, true);
-  assert.ok(Math.abs(result.normal.extras.directTriggerDps - 300) < 1e-9);
-  assert.ok(Math.abs(result.normal.dph - 1400) < 1e-9);
-  assert.ok(Math.abs(result.normal.dps - 1800) < 1e-9);
+  assert.ok(Math.abs(result.normal.extras.directTriggerDps - 850) < 1e-9);
+  assert.ok(Math.abs(result.normal.dph - 1950) < 1e-9);
+  assert.ok(Math.abs(result.normal.dps - 2900) < 1e-9);
 });
 
 test("flat extra damage without an explicit multiplier uses the flat value as 100%", () => {
@@ -499,4 +501,21 @@ test("flat extra damage without an explicit multiplier uses the flat value as 10
     }]
   }));
   assert.ok(Math.abs(result.normal.dotDps - 1050) < 1e-9);
+});
+
+test("bluep poison ticks trigger kazimierz six-person true damage after a transfer", () => {
+  const preset = operators.buildPreset("bluep", { presetStatus: "elite", skill: 1, potential: 1 });
+  const effects = rules.getActiveEffects({
+    alliances: ["kazimierz"],
+    conditions: { "kazimierz.layers": 0, "kazimierz.six": true }
+  });
+  const result = calculate({
+    ...preset,
+    extraDamage: [...preset.extraDamage, ...effects.extraDamage],
+    target: { defense: 0, artsResistance: 0, elementalResistance: 0 }
+  });
+  assert.equal(result.valid, true);
+  const sixKazimierz = result.normal.extras.parts.find((part) => part.source.includes("卡西米尔 6 人"));
+  assert.ok(Math.abs(sixKazimierz.total - 524 * 0.55) < 1e-9);
+  assert.ok(Math.abs(result.normal.extras.directTriggerDps - 524 * 0.55) < 1e-9);
 });
