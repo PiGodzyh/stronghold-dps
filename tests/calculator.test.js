@@ -408,6 +408,24 @@ test("bluep S2 adds attack percent and main-target shots only at mastery", () =>
   assert.equal(s2m3.skillMainParts[0].hits, 2);
 });
 
+test("bluep S1 applies the current skill multiplier to the main target", () => {
+  const l4 = operators.buildPreset("bluep", { presetStatus: "elite", skill: 1, skillLevel: 4, potential: 1 });
+  assert.equal(l4.skillMainParts[0].multiplier, 140);
+
+  const l7 = operators.buildPreset("bluep", { presetStatus: "elite", skill: 1, skillLevel: 7, potential: 1 });
+  assert.equal(l7.skillMainParts[0].multiplier, 155);
+
+  const m3 = operators.buildPreset("bluep", { presetStatus: "elite", skill: 1, skillLevel: 10, potential: 1 });
+  assert.equal(m3.skillMainParts[0].multiplier, 200);
+
+  const result = calculate({
+    ...l7,
+    target: { defense: 0, artsResistance: 0, elementalResistance: 0 }
+  });
+  assert.equal(result.valid, true);
+  assert.ok(Math.abs(result.skill.dph - result.normal.dph * 1.55) < 1e-9);
+});
+
 test("bluep end-to-end counts poison as direct damage-over-time in DPS", () => {
   const preset = operators.buildPreset("bluep", {
     presetStatus: "elite", skill: 2, skillLevel: 7, potential: 1
@@ -491,6 +509,52 @@ test("direct damage-over-time ticks count as non-addition events for extra damag
   assert.ok(Math.abs(result.normal.extras.directTriggerDps - 850) < 1e-9);
   assert.ok(Math.abs(result.normal.dph - 1950) < 1e-9);
   assert.ok(Math.abs(result.normal.dps - 2900) < 1e-9);
+
+  const directDot = result.normal.extras.directSources.find((source) => source.kind === "dot");
+  assert.equal(directDot.source, "神经毒素");
+  assert.equal(directDot.ticksPerSecond, 1);
+  assert.equal(directDot.triggers.length, 2);
+  assert.ok(Math.abs(directDot.triggers.find((item) => item.source === "奥术").dps - 300) < 1e-9);
+  assert.ok(Math.abs(directDot.triggers.find((item) => item.source.includes("卡西米尔 6 人")).dps - 550) < 1e-9);
+
+  const mainSource = result.normal.extras.directSources.find((source) => source.kind === "main");
+  assert.equal(mainSource.triggers.length, 3);
+  assert.ok(Math.abs(mainSource.triggers.find((item) => item.source.includes("卡西米尔 6 人")).dps - 550) < 1e-9);
+
+  const arcane = result.normal.extras.parts.find((part) => part.source === "奥术");
+  assert.equal(arcane.directTriggers.length, 2);
+  assert.ok(Math.abs(arcane.directTriggers.find((item) => item.directKind === "main").dps - 300) < 1e-9);
+  assert.ok(Math.abs(arcane.directTriggers.find((item) => item.directKind === "dot").dps - 300) < 1e-9);
+
+  const siracusa = result.normal.extras.parts.find((part) => part.source.includes("叙拉古"));
+  assert.equal(siracusa.directTriggers.length, 1);
+  assert.equal(siracusa.directTriggers[0].directKind, "main");
+});
+
+test("each direct damage-over-time source settles triggered extra damage separately", () => {
+  const result = calculate(baseConfig({
+    baseAttack: 1000,
+    extraDamage: [
+      { source: "毒 A", damageType: "arts", base: "flat", flatValue: 100, hits: 2, cadence: "perSecond", direct: true },
+      { source: "毒 B", damageType: "arts", base: "flat", flatValue: 50, cadence: "perSecond", direct: true },
+      { source: "固定附加 DoT", damageType: "arts", base: "flat", flatValue: 40, cadence: "perSecond" },
+      { source: "奥术", damageType: "arts", multiplier: 30, cadence: "perHit", includeDirect: true }
+    ]
+  }));
+  assert.equal(result.valid, true);
+
+  const directDots = result.normal.extras.directSources.filter((source) => source.kind === "dot");
+  assert.deepEqual(directDots.map((source) => source.source), ["毒 A", "毒 B"]);
+  assert.ok(Math.abs(directDots[0].triggers[0].dps - 600) < 1e-9);
+  assert.ok(Math.abs(directDots[1].triggers[0].dps - 300) < 1e-9);
+
+  const arcane = result.normal.extras.parts.find((part) => part.source === "奥术");
+  assert.equal(arcane.directTriggers.length, 3);
+  assert.ok(Math.abs(arcane.directTriggerDps - 900) < 1e-9);
+
+  const fixedDot = result.normal.extras.parts.find((part) => part.source === "固定附加 DoT");
+  assert.equal(fixedDot.directTriggers.length, 0);
+  assert.equal(fixedDot.directTriggerDps, 0);
 });
 
 test("flat extra damage without an explicit multiplier uses the flat value as 100%", () => {
@@ -501,6 +565,8 @@ test("flat extra damage without an explicit multiplier uses the flat value as 10
     }]
   }));
   assert.ok(Math.abs(result.normal.dotDps - 1050) < 1e-9);
+  assert.equal(result.normal.extras.directSources.filter((source) => source.kind === "dot").length, 0);
+  assert.equal(result.normal.extras.parts[0].directTriggers.length, 0);
 });
 
 test("bluep poison ticks trigger kazimierz six-person true damage after a transfer", () => {
@@ -518,4 +584,7 @@ test("bluep poison ticks trigger kazimierz six-person true damage after a transf
   const sixKazimierz = result.normal.extras.parts.find((part) => part.source.includes("卡西米尔 6 人"));
   assert.ok(Math.abs(sixKazimierz.total - 524 * 0.55) < 1e-9);
   assert.ok(Math.abs(result.normal.extras.directTriggerDps - 524 * 0.55) < 1e-9);
+  assert.equal(sixKazimierz.directTriggers.length, 2);
+  assert.ok(Math.abs(sixKazimierz.directTriggers.find((item) => item.directKind === "dot").dps - 524 * 0.55) < 1e-9);
+  assert.ok(Math.abs(sixKazimierz.directTriggers.find((item) => item.directKind === "main").dps - 524 * 0.55 * 1.1) < 1e-9);
 });

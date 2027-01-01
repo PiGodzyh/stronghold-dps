@@ -911,48 +911,84 @@
     return items.map((item) => `<span class="chip">${esc(item.source)} <strong>+${formatPct(item.value)}${typeof item.value === "number" ? "%" : ""}</strong></span>`).join("");
   }
 
-  function renderMainParts(main, config) {
-    if (!main.parts.length) return "";
+  function triggerList(items, formatter) {
+    if (!items || !items.length) return "—";
+    return `<ul class="trigger-list">${items.map((item) => `<li>${formatter(item)}</li>`).join("")}</ul>`;
+  }
+
+  function renderDirectSources(stateResult) {
+    const sources = stateResult.extras.directSources || [];
+    if (!sources.length) return `<p class="muted">当前没有直伤。</p>`;
     return `
-      <div class="table-wrap">
+      <div class="table-wrap table-wrap--wide">
         <table>
-          <thead><tr><th>主伤害组成</th><th>倍率</th><th>攻击力倍率</th><th>单次</th><th>次数</th><th>合计</th></tr></thead>
+          <thead><tr><th>直伤来源</th><th>类型</th><th>形态</th><th>单次 / 每跳</th><th>频率与合计</th><th>DPS</th><th>伤害构成</th><th>触发的附加伤害</th></tr></thead>
           <tbody>
-            ${main.parts.map((part) => `
-              <tr>
-                <td>${esc(part.source)} <small>${esc(DAMAGE_TYPE_LABELS[part.damageType] || part.damageType)}</small></td>
-                <td>${formatPct(part.multiplier)}%</td>
-                <td>${formatPct(part.attackScale)}%</td>
-                <td>${format(part.value)}</td>
-                <td>${format(part.hits)}</td>
-                <td>${format(part.total)}</td>
-              </tr>`).join("")}
+            ${sources.map((source) => {
+              const isDot = source.kind === "dot";
+              const frequency = isDot
+                ? `${format(source.ticksPerSecond)} 跳/秒 · ${format(source.dps)}/秒`
+                : `${format(source.hitsPerAttack)} 次/击 · ${format(source.perAttack)}/击`;
+              const composition = isDot
+                ? "固定持续伤害（非附加）"
+                : `${formatPct(source.multiplier)}% × ${formatPct(source.attackScale)}% 攻击倍率`;
+              const triggers = triggerList(source.triggers, (trigger) =>
+                `${esc(trigger.source)}：${trigger.dps === null ? `${format(trigger.dph)}/击` : `${format(trigger.dps)}/秒`}`);
+              return `
+                <tr>
+                  <td>${esc(source.source)}</td>
+                  <td>${esc(DAMAGE_TYPE_LABELS[source.damageType] || source.damageType)}</td>
+                  <td>${isDot ? "直伤持续伤害" : "主伤害"}</td>
+                  <td>${format(source.perHit)}</td>
+                  <td>${frequency}</td>
+                  <td>${source.dps === null ? "—" : format(source.dps)}</td>
+                  <td>${composition}</td>
+                  <td class="trigger-cell">${triggers}</td>
+                </tr>`;
+            }).join("")}
           </tbody>
         </table>
       </div>`;
   }
 
   function renderExtras(extras) {
-    if (!extras.parts.length) return `<p class="muted">当前没有额外/周期伤害。</p>`;
+    const parts = extras.parts.filter((part) => !part.direct);
+    if (!parts.length) return `<p class="muted">当前没有附加伤害。</p>`;
     const triggerNote = extras.directTriggerDps > 0
-      ? `<p class="footer-note">直伤持续伤害跳数触发的附加伤害：${format(extras.directTriggerDps)}/秒（计入 DPS，不计入单次 DPH）。</p>`
+      ? `<p class="footer-note">直伤持续伤害跳数触发的附加伤害：${format(extras.directTriggerDps)}/秒（已计入 DPS，不计入单轮 / 单次 DPH）。</p>`
       : "";
     return `
-      <div class="table-wrap">
+      <div class="table-wrap table-wrap--wide">
         <table>
-          <thead><tr><th>来源</th><th>类别</th><th>类型</th><th>触发</th><th>单次期望</th><th>次数</th><th>期望合计</th><th>备注</th></tr></thead>
+          <thead><tr><th>附加伤害来源</th><th>类型</th><th>触发方式</th><th>单次期望</th><th>频率与合计</th><th>直伤跳数额外触发 DPS</th><th>触发来源拆分</th><th>备注</th></tr></thead>
           <tbody>
-            ${extras.parts.map((part) => `
-              <tr>
-                <td>${esc(part.source)}</td>
-                <td>${part.direct ? "直伤持续伤害（非附加）" : "附加伤害"}</td>
-                <td>${esc(DAMAGE_TYPE_LABELS[part.damageType] || part.damageType)}</td>
-                <td>${esc(CADENCE_LABELS[part.cadence] || part.cadence)}${part.probability !== 1 ? `（${formatPct(part.probability * 100)}%）` : ""}</td>
-                <td>${format(part.expected)}</td>
-                <td>${format(part.count)}</td>
-                <td>${format(part.total)}</td>
-                <td class="note-cell">${esc(part.note || "")}</td>
-              </tr>`).join("")}
+            ${parts.map((part) => {
+              const isDot = part.cadence === "perSecond";
+              const frequency = isDot
+                ? `${format(part.count)} 次/秒 · ${format(part.total)}/秒`
+                : `${format(part.count)} 次/轮 · ${format(part.total)}/轮`;
+              const triggers = part.directTriggers && part.directTriggers.length
+                ? triggerList(part.directTriggers, (trigger) => {
+                    const detail = trigger.directKind === "main"
+                      ? `每次攻击 ×${format(trigger.countPerAttack)} 次`
+                      : `${format(trigger.countPerSecond)} 次/秒`;
+                    const dps = trigger.dps === null ? "未设间隔" : `${format(trigger.dps)}/秒`;
+                    const accounting = trigger.directKind === "main" ? "（已含在频率与合计内）" : "（额外计入 DPS）";
+                    return `${esc(trigger.directSource)}：${detail} → ${dps}${accounting}`;
+                  })
+                : isDot ? "固定附加持续伤害，不按直伤来源重复计算" : "—";
+              return `
+                <tr>
+                  <td>${esc(part.source)}</td>
+                  <td>${esc(DAMAGE_TYPE_LABELS[part.damageType] || part.damageType)}</td>
+                  <td>${esc(CADENCE_LABELS[part.cadence] || part.cadence)}${part.probability !== 1 ? `（${formatPct(part.probability * 100)}%）` : ""}</td>
+                  <td>${format(part.expected)}</td>
+                  <td>${frequency}</td>
+                  <td>${part.directTriggerDps > 0 ? `${format(part.directTriggerDps)}/秒` : "—"}</td>
+                  <td class="trigger-cell">${triggers}</td>
+                  <td class="note-cell">${esc(part.note || "")}</td>
+                </tr>`;
+            }).join("")}
           </tbody>
         </table>
       </div>${triggerNote}`;
@@ -969,15 +1005,14 @@
         <div class="result-grid result-grid--4">
           <div class="metric metric--main"><span class="label">${dphLabel}</span><strong>${format(stateResult.dph)}</strong></div>
           <div class="metric"><span class="label">主伤害 DPH</span><strong>${format(stateResult.main.dph)}</strong></div>
-          <div class="metric"><span class="label">额外伤害 DPH</span><strong>${format(stateResult.extras.dph)}</strong></div>
+          <div class="metric"><span class="label">附加伤害 DPH</span><strong>${format(stateResult.extras.dph)}</strong></div>
           <div class="metric metric--warn"><span class="label">${dpsLabel}</span><strong>${format(stateResult.dps)}</strong></div>
         </div>
         <p class="footer-note">最终攻击力 ${format(stateResult.attackPower)} · 主伤害命中 ${format(stateResult.main.hits)} 次 · 每击 ${format(stateResult.main.perHit)} · 持续伤害 ${format(stateResult.dotDps)}/秒${stateResult.extras.directTriggerDps > 0 ? ` · 直伤跳数触发附加伤害 ${format(stateResult.extras.directTriggerDps)}/秒` : ""}${stateResult.interval ? ` · 间隔 ${format(stateResult.interval)} 秒` : ""}</p>
-        ${renderMainParts(stateResult.main, config)}
-        <div class="table-wrap" style="margin-top: 10px">
-          <h4>额外 / 周期伤害</h4>
-          ${renderExtras(stateResult.extras)}
-        </div>
+        <h4>直伤</h4>
+        ${renderDirectSources(stateResult)}
+        <h4>附加伤害</h4>
+        ${renderExtras(stateResult.extras)}
       </div>`;
   }
 

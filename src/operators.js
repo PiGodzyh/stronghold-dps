@@ -97,7 +97,7 @@
     const index = Math.min(9, Math.max(0, (Number(skillLevel) || 1) - 1));
     if (op.id === "bluep") {
       if (skill.id === 1) {
-        return `下次攻击额外攻击 1 个目标，造成相当于攻击力 ${skill.multipliers[index]}% 的物理伤害；对单一 Boss 主目标仍为 100% 普攻。`;
+        return `替换下一次攻击，对主目标造成相当于攻击力 ${skill.multipliers[index]}% 的物理伤害，并额外攻击 1 个目标；额外目标不计入单目标，技能 DPS 按一次攻击间隔估算。`;
       }
       const extra = skill.mainExtraShots && skill.mainExtraShots[index] ? "，并对主目标额外射击 1 次" : "";
       return `攻击力 +${skill.attackPercents[index]}%，持续 ${skill.durations[index]} 秒；每次攻击额外攻击 2 个目标${extra}（单目标只计主目标）。`;
@@ -367,9 +367,9 @@
     let skillAssumption;
     if (skill.id === 1) {
       const multiplier = skill.multipliers[skillIndex];
-      skillParts = [{ multiplier: 100, hits: 1, attackScale: 100, source: "二重射击·自动（主目标）" }];
+      skillParts = [{ multiplier, hits: 1, attackScale: 100, source: "二重射击·自动（主目标）" }];
       skillHits = 1;
-      skillAssumption = `S1「二重射击·自动」：下次攻击额外攻击 1 个目标，对其造成 ${multiplier}% 物理伤害；对单一 Boss 主目标仍为 100% 普攻，额外目标不计入，技能 DPS 与普攻相同`;
+      skillAssumption = `S1「二重射击·自动」：替换下一次攻击，对主目标造成相当于攻击力 ${multiplier}% 的物理伤害，并额外攻击 1 个目标（额外目标不计入单目标）；技能 DPS 按一次攻击间隔估算`;
     } else {
       const attackPercent = skill.attackPercents[skillIndex];
       const duration = skill.durations[skillIndex];

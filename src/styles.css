@@ -419,6 +419,20 @@ select:focus {
   font-size: 11px;
 }
 
+.table-wrap td.trigger-cell,
+.table-wrap th.trigger-cell {
+  min-width: 220px;
+  text-align: left;
+}
+
+.trigger-list {
+  margin: 0;
+  padding-left: 16px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
 .result-block h4 {
   margin: 12px 0 6px;
   color: var(--muted);
@@ -534,6 +548,10 @@ select:focus {
 
 .table-wrap {
   overflow-x: auto;
+}
+
+.table-wrap--wide table {
+  min-width: 860px;
 }
 
 table {

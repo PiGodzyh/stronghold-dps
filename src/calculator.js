@@ -249,11 +249,6 @@
       count = context.totalMainHits * hits * stacks;
     }
     const expected = value * probability;
-    const directDotRate = toNumber(context.directDotRate, 0);
-    // 直伤持续伤害（如蓝毒神经毒素）不是附加伤害：它的每一跳都算一次非附加伤害事件。
-    const directTriggerDps = cadence === "perHit" && part.includeDirect && directDotRate > 0
-      ? expected * hits * stacks * directDotRate
-      : 0;
     return {
       source: part.source || "额外伤害",
       damageType: part.damageType,
@@ -271,7 +266,8 @@
       total: expected * count,
       direct: Boolean(part.direct),
       includeDirect: Boolean(part.includeDirect),
-      directTriggerDps,
+      directTriggers: [],
+      directTriggerDps: 0,
       useDamageMultipliers,
       note: part.note || ""
     };
@@ -309,19 +305,9 @@
     const mainDph = mainDetails.reduce((total, part) => total + part.total, 0);
     const baseInterval = isSkill ? config.skillInterval : config.normalInterval;
     const interval = resolveInterval(baseInterval, state, modifiers);
-    const directDotRate = (config.extraDamage || []).reduce((rate, part) => {
-      if (part.enabled === false || !part.direct) return rate;
-      if (part.skillOnly && !isSkill) return rate;
-      if (part.normalOnly && isSkill) return rate;
-      const cadence = part.cadence || part.triggerUnit || "perHit";
-      if (cadence !== "perSecond") return rate;
-      return rate + toNumber(part.hits ?? 1, 1) * toNumber(part.stacks ?? 1, 1) * toNumber(part.probability ?? 1, 1);
-    }, 0);
-
     const extraParts = [];
     let extraDph = 0;
     let dotDps = 0;
-    let directTriggerDps = 0;
     for (const part of config.extraDamage || []) {
       if (part.enabled === false) {
         continue;
@@ -337,25 +323,107 @@
         state,
         attackPower: attack.value,
         modifiers,
-        totalMainHits,
-        directDotRate
+        totalMainHits
       });
       if (resolved.cadence === "perSecond") {
         dotDps += resolved.total;
       } else {
         extraDph += resolved.total;
       }
-      directTriggerDps += resolved.directTriggerDps;
       extraParts.push(resolved);
+    }
+
+    const directSources = mainDetails.map((part) => ({
+      kind: "main",
+      source: part.source,
+      damageType: part.damageType,
+      perHit: part.value,
+      hitsPerAttack: part.hits,
+      perAttack: part.total,
+      multiplier: part.multiplier,
+      attackScale: part.attackScale,
+      dps: null,
+      triggers: []
+    }));
+    for (const part of extraParts) {
+      if (part.direct && part.cadence === "perSecond") {
+        directSources.push({
+          kind: "dot",
+          source: part.source,
+          damageType: part.damageType,
+          perHit: part.expected,
+          ticksPerSecond: part.hits * part.stacks * part.probability,
+          perAttack: null,
+          multiplier: part.multiplier,
+          attackScale: null,
+          dps: part.total,
+          triggers: [],
+          note: part.note || ""
+        });
+      }
     }
 
     const dph = mainDph + extraDph;
     let hitDps = null;
+    let attacksPerSecond = null;
     if (isSkill && config.skillDuration !== null && config.skillDuration !== undefined && config.skillDuration !== "") {
       const count = Math.max(1, toNumber(config.skillAttackCount, 1));
-      hitDps = dph * count / Number(config.skillDuration);
+      attacksPerSecond = count / Number(config.skillDuration);
+      hitDps = dph * attacksPerSecond;
     } else if (interval) {
-      hitDps = dph / interval;
+      attacksPerSecond = 1 / interval;
+      hitDps = dph * attacksPerSecond;
+    }
+    for (const source of directSources) {
+      if (source.kind === "main" && attacksPerSecond !== null) {
+        source.dps = source.perAttack * attacksPerSecond;
+      }
+    }
+
+    let directTriggerDps = 0;
+    for (const extra of extraParts) {
+      if (extra.cadence !== "perHit") {
+        continue;
+      }
+      for (const directSource of directSources) {
+        if (directSource.kind === "main") {
+          const countPerAttack = directSource.hitsPerAttack * extra.hits * extra.stacks;
+          const triggerDph = extra.expected * countPerAttack;
+          const triggerDps = attacksPerSecond === null ? null : triggerDph * attacksPerSecond;
+          extra.directTriggers.push({
+            directSource: directSource.source,
+            directKind: "main",
+            countPerAttack,
+            dps: triggerDps
+          });
+          directSource.triggers.push({
+            source: extra.source,
+            damageType: extra.damageType,
+            timing: "perAttack",
+            countPerAttack,
+            dph: triggerDph,
+            dps: triggerDps
+          });
+        } else if (directSource.kind === "dot" && extra.includeDirect) {
+          const countPerSecond = directSource.ticksPerSecond * extra.hits * extra.stacks;
+          const triggerDps = extra.expected * countPerSecond;
+          extra.directTriggerDps += triggerDps;
+          extra.directTriggers.push({
+            directSource: directSource.source,
+            directKind: "dot",
+            countPerSecond,
+            dps: triggerDps
+          });
+          directSource.triggers.push({
+            source: extra.source,
+            damageType: extra.damageType,
+            timing: "perSecond",
+            countPerSecond,
+            dps: triggerDps
+          });
+        }
+      }
+      directTriggerDps += extra.directTriggerDps;
     }
     const dps = hitDps === null ? null : hitDps + dotDps + directTriggerDps;
 
@@ -373,7 +441,8 @@
         dph: extraDph,
         dotDps,
         directTriggerDps,
-        parts: extraParts
+        parts: extraParts,
+        directSources
       },
       dph,
       interval,
