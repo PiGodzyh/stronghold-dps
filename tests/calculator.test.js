@@ -495,6 +495,73 @@ test("irene end-to-end hand calculation against 1000 defense", () => {
   assert.ok(Math.abs(result.skill.dps - 17827.5 / 3.5) < 1e-9);
 });
 
+test("olga preset uses 卫戍协议 Ⅲ阶 progression, trait attack scale and talent attack percent", () => {
+  const normal = operators.buildPreset("olga", { presetStatus: "normal" });
+  assert.equal(normal.baseAttack, 537);
+  assert.equal(normal.equipmentSlots, 2);
+  assert.equal(normal.skillId, 2);
+  assert.equal(normal.normalInterval, 1.05);
+  assert.equal(normal.stateModifiers.normal.attackScale, 1.2);
+  assert.equal(normal.stateModifiers.normal.attackPercent, 10);
+  assert.equal(normal.skillAttackBonus, 40);
+  assert.equal(normal.stateModifiers.skill.attackPercent, 14);
+
+  const elite = operators.buildPreset("olga", {
+    presetStatus: "elite", skill: 2, skillLevel: 7, module: "X", moduleLevel: 1, potential: 1
+  });
+  assert.equal(elite.baseAttack, 614 + 20);
+  assert.equal(elite.stateModifiers.normal.attackScale, 1.3);
+  assert.equal(elite.stateModifiers.normal.attackPercent, 10);
+  assert.equal(elite.stateModifiers.skill.attackPercent, 17);
+  assert.equal(elite.skillAttackBonus, 50);
+  assert.equal(elite.skillMainParts[0].hits, 1);
+
+  const maxed = operators.buildPreset("olga", {
+    presetStatus: "elite", skill: 2, skillLevel: 10, module: "X", moduleLevel: 3, potential: 5
+  });
+  assert.equal(maxed.baseAttack, 614 + 26 + 32);
+  assert.equal(maxed.stateModifiers.normal.attackPercent, 17);
+  assert.ok(Math.abs(maxed.stateModifiers.skill.attackPercent - 34) < 1e-9);
+  assert.equal(maxed.skillAttackBonus, 80);
+
+  const noElite = operators.buildPreset("olga", {
+    presetStatus: "elite", skill: 2, skillLevel: 7, potential: 1, eliteInRange: false
+  });
+  assert.equal(noElite.stateModifiers.normal.attackPercent, 5);
+  assert.equal(noElite.stateModifiers.skill.attackPercent, 8.5);
+
+  const selfBlocked = operators.buildPreset("olga", {
+    presetStatus: "elite", skill: 2, skillLevel: 7, potential: 1, targetBlockedBySelf: true
+  });
+  assert.equal(selfBlocked.stateModifiers.normal.attackScale, 1);
+  assert.equal(selfBlocked.stateModifiers.skill.attackScale, 1);
+
+  const s1 = operators.buildPreset("olga", { presetStatus: "elite", skill: 1, skillLevel: 7, potential: 1 });
+  assert.equal(s1.skillMainParts[0].multiplier, 145);
+  assert.equal(s1.skillMainParts[0].hits, 2);
+  assert.equal(s1.skillHits, 2);
+  assert.equal(s1.stateModifiers.skill.attackPercent, 10);
+  assert.equal(s1.skillAttackBonus, 0);
+});
+
+test("olga end-to-end hand calculation against 500 defense", () => {
+  const preset = operators.buildPreset("olga", {
+    presetStatus: "elite", skill: 2, skillLevel: 7, module: "X", moduleLevel: 1, potential: 1
+  });
+  const result = calculate({
+    ...preset,
+    target: { defense: 500, artsResistance: 0, elementalResistance: 0 }
+  });
+  assert.equal(result.valid, true);
+  assert.ok(Math.abs(result.normal.attackPower - 697.4) < 1e-9);
+  assert.ok(Math.abs(result.normal.dph - 406.62) < 1e-9);
+  assert.ok(Math.abs(result.normal.interval - 1.05) < 1e-9);
+  assert.ok(Math.abs(result.normal.dps - 406.62 / 1.05) < 1e-9);
+  assert.ok(Math.abs(result.skill.attackPower - 1058.78) < 1e-9);
+  assert.ok(Math.abs(result.skill.dph - 876.414) < 1e-9);
+  assert.ok(Math.abs(result.skill.dps - 876.414 / 1.05) < 1e-9);
+});
+
 test("direct damage-over-time ticks count as non-addition events for extra damage triggers", () => {
   const result = calculate(baseConfig({
     baseAttack: 1000,

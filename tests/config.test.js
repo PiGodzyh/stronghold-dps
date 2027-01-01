@@ -87,7 +87,13 @@ test("zone assignments match the agreed multiplier allocation", () => {
     irene_module_x_speed: "attackSpeed",
     irene_module_y_pen: "fixedPenetration",
     irene_module_y_attack: "attackPercent",
-    irene_self_owned: "baseAttackMul"
+    irene_self_owned: "baseAttackMul",
+    olga_is_cooperate: "damageMultiplier",
+    olga_is_solo: "attackPercent",
+    olga_trait_scale: "attackScale",
+    olga_talent_attack_normal: "attackPercent",
+    olga_talent_attack_skill: "attackPercent",
+    olga_self_owned: "baseAttackMul"
   };
   for (const [id, zone] of Object.entries(expected)) {
     assert.equal(byId[id]?.zone, zone, `zone of ${id}`);
@@ -153,6 +159,23 @@ test("alliances declare acquire type and operators declare bonds, cooperation fl
   assert.equal(irene.presets.normal.level, 1);
   assert.equal(irene.presets.elite.level, 60);
   assert.equal(irene.presets.elite.module, "Y");
+
+  const olga = operatorData.operators.olga;
+  assert.equal(olga.position, "地面");
+  assert.equal(olga.tier, "Ⅲ阶");
+  assert.deepEqual(olga.bonds, ["ursus", "skillful"]);
+  assert.equal(olga.isCooperate, false);
+  assert.equal(olga.isSolo, false);
+  assert.equal(olga.defaultSkill, 2);
+  assert.equal(olga.attackInterval, 1.05);
+  assert.equal(olga.potentialAttack, 26);
+  assert.equal(olga.potentialAttackRank, 4);
+  assert.equal(olga.presets.normal.skillLevel, 4);
+  assert.equal(olga.presets.normal.module, "none");
+  assert.equal(olga.presets.elite.level, 60);
+  assert.equal(olga.presets.elite.module, "X");
+  assert.equal(olga.presets.elite.moduleLevel, 1);
+  assert.equal(olga.presets.elite.equipmentSlots, 2);
 });
 
 test("direct damage-over-time flags mark poison ticks and non-addition triggered extras", () => {

@@ -15,6 +15,16 @@ test("native bonds are always active and cannot be removed", () => {
   assert.equal(selection.isNative("yan", degen), false);
 });
 
+test("olga natively carries ursus and skillful, and her native bonds do not double-count transfers", () => {
+  const olga = operatorData.operators.olga;
+  assert.deepEqual(selection.activeAlliances(olga, [], []), ["ursus", "skillful"]);
+  assert.equal(selection.isNative("ursus", olga), true);
+  assert.equal(selection.isNative("skillful", olga), true);
+  const derived = selection.deriveTransfers(eq("shapeshifter", "ursusBreather"), olga);
+  assert.deepEqual(derived.ids, []);
+  assert.match(derived.notes[0], /已由干员自带/);
+});
+
 test("transfer alliances require both shapeshifter and a mapped partner", () => {
   assert.deepEqual(selection.deriveTransfers(eq("yanKnife"), degen).ids, []);
   const withCatalyst = selection.deriveTransfers(eq("shapeshifter", "yanKnife"), degen);

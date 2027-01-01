@@ -64,6 +64,8 @@
     targetTrembling: true,
     targetAerial: false,
     seaMonster: false,
+    targetBlockedBySelf: false,
+    eliteInRange: true,
     custom: {
       name: "",
       baseAttack: 100,
@@ -189,6 +191,8 @@
       targetTrembling: state.targetTrembling,
       targetAerial: state.targetAerial,
       seaMonster: state.seaMonster,
+      targetBlockedBySelf: Boolean(state.targetBlockedBySelf),
+      eliteInRange: state.eliteInRange !== false,
       iberiaLayers: Number(state.conditions && state.conditions["iberia.layers"]) || 0
     };
   }
@@ -345,6 +349,17 @@
           <span class="check-copy"><strong>场上有【海怪】敌人</strong><small>第二天赋「净化之剑」攻速加成翻倍；模组 Y 额外攻击力同样翻倍</small></span>
         </label>
       </div>`;
+    else if (op.id === "olga") traitChecks = `
+      <div class="check-grid" style="margin-top: 10px">
+        <label class="check-row">
+          <input type="checkbox" data-op="targetBlockedBySelf"${state.targetBlockedBySelf ? " checked" : ""}>
+          <span class="check-copy"><strong>目标被奥尔佳自身阻挡</strong><small>教官特性：攻击自身未阻挡的敌人时攻击力提升至 120%（模组 X 130%）；勾选后按被自身阻挡计（100%）</small></span>
+        </label>
+        <label class="check-row">
+          <input type="checkbox" data-op="eliteInRange"${state.eliteInRange !== false ? " checked" : ""}>
+          <span class="check-copy"><strong>攻击范围内存在精英/领袖敌人</strong><small>第一天赋「先声夺人」：额外攻击力加成生效（Boss 为领袖，默认计入）</small></span>
+        </label>
+      </div>`;
 
     return `
       <div class="field-grid">
@@ -368,7 +383,7 @@
   function specialEffectsHtml() {
     const operator = currentOperatorConfig();
     const teamItems = rules.teamEffects || [];
-    const freeItems = selection.freeAlliances(operator);
+    const freeItems = selection.freeAlliances(operator).filter((item) => !selection.isNative(item.id, operator));
     if (!teamItems.length && !freeItems.length) return "";
     const rows = [
       ...teamItems.map((item) => ({ id: item.id, name: item.name, description: item.description, checked: state.teamEffects[item.id], attr: `data-teameffect="${esc(item.id)}"` })),

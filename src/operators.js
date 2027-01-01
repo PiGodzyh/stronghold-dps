@@ -111,6 +111,12 @@
       }
       return `对周围所有地面敌人造成 ${skill.initialMultipliers[index]}% 物理伤害并浮空 ${skill.levitate[index]} 秒，随后快速轰击 ${skill.bombardHits[index]} 次，每次 ${skill.bombardMultipliers[index]}% 物理伤害；技能动画固定 ${skill.duration} 秒。`;
     }
+    if (op.id === "olga") {
+      if (skill.id === 1) {
+        return `下次攻击连续攻击两次，每次造成相当于攻击力 ${skill.multipliers[index]}% 的物理伤害（${skill.spCost[index]} 技力，攻击回复·自动触发）。`;
+      }
+      return `攻击力 +${skill.attackPercents[index]}%，攻击范围扩大，天赋「先声夺人」效果提升至 ${skill.talentScales[index]} 倍，每次攻击使目标停顿 2 秒，持续 ${skill.duration} 秒。`;
+    }
     if (skill.attackPercents) {
       const attackIndex = Math.min(skill.attackPercents.length - 1, index);
       const hp = skill.hpPercents ? `，生命上限 +${skill.hpPercents[attackIndex]}%` : "";
@@ -548,6 +554,131 @@
     };
   }
 
+  function buildOlgaPreset(op, merged, stats, options) {
+    const skillId = Number(options.skill) || op.defaultSkill || 2;
+    const skill = op.skills.find((item) => item.id === skillId) || op.skills[op.skills.length - 1];
+    const skillIndex = Math.min(9, Math.max(0, merged.skillLevel - 1));
+    const module = op.modules[merged.module];
+    const moduleLevel = merged.moduleLevel;
+    const moduleAttack = module && moduleLevel > 0 ? module.attack[moduleLevel - 1] || 0 : 0;
+    const targetBlockedBySelf = Boolean(options.targetBlockedBySelf);
+    const eliteInRange = options.eliteInRange !== false;
+    const talentBase = stats.elite >= 2 ? 5 : (stats.elite === 1 ? 5 : 2);
+    let talentExtra = stats.elite >= 2 ? 5 : 2;
+    if (stats.elite >= 2 && merged.module === "X" && moduleLevel > 1) {
+      talentExtra = moduleLevel >= 3 ? 10 : 8;
+    }
+    if (merged.potential >= 5) talentExtra += 2;
+    const talentScale = skill.id === 2 ? skill.talentScales[skillIndex] : 1;
+
+    const opEffects = engine.applyRows(engine.emptyEffects(), effectsByOwner.get(op.id), {
+      selfOwnedPercent: stats.selfOwnedPercent,
+      isCooperate: Boolean(op.isCooperate),
+      isSolo: Boolean(op.isSolo),
+      isElite: merged.isElite,
+      presetStatus: merged.presetStatus,
+      module: merged.module,
+      moduleLevel,
+      moduleAttack,
+      targetBlockedBySelf,
+      eliteInRange,
+      talentBase,
+      talentExtra,
+      talentScale
+    });
+    const copyMultipliers = (items) => (items || []).map((item) => ({ ...item }));
+    const traitDamageMultipliers = copyMultipliers(opEffects.modifiers.damageMultipliers);
+    const skillDamageMultipliers = copyMultipliers(opEffects.modifiers.skillDamageMultipliers);
+    const baseModifier = {
+      attackPercent: opEffects.modifiers.attackPercent,
+      attackSpeed: opEffects.modifiers.attackSpeed,
+      fixedPenetration: { ...opEffects.modifiers.fixedPenetration },
+      percentPenetration: { ...opEffects.modifiers.percentPenetration },
+      damageMultipliers: []
+    };
+    const normalModifiers = {
+      ...baseModifier,
+      attackPercent: baseModifier.attackPercent + opEffects.stateModifiers.normal.attackPercent,
+      attackSpeed: baseModifier.attackSpeed + opEffects.stateModifiers.normal.attackSpeed,
+      attackScale: opEffects.modifiers.attackScale.normal * opEffects.stateModifiers.normal.attackScale,
+      damageMultipliers: []
+    };
+    const skillModifiers = {
+      ...baseModifier,
+      attackPercent: baseModifier.attackPercent + opEffects.stateModifiers.skill.attackPercent,
+      attackSpeed: baseModifier.attackSpeed + opEffects.stateModifiers.skill.attackSpeed,
+      attackScale: opEffects.modifiers.attackScale.skill * opEffects.stateModifiers.skill.attackScale,
+      damageMultipliers: [...skillDamageMultipliers]
+    };
+    const normalParts = [{ multiplier: 100, hits: 1, attackScale: 100, source: "普通攻击" }];
+
+    let skillAttackBonus = 0;
+    let skillParts;
+    let skillHits;
+    let skillAssumption;
+    if (skill.id === 1) {
+      const multiplier = skill.multipliers[skillIndex];
+      skillParts = [{ multiplier, hits: skill.hits, attackScale: 100, source: "交叉施压" }];
+      skillHits = skill.hits;
+      skillAssumption = `S1「交叉施压」：攻击回复·自动触发（${skill.spCost[skillIndex]} 技力），下次攻击连续攻击两次，每次造成 ${multiplier}% 物理伤害（共 ${skill.hits} 段）；技能 DPS 按一次攻击间隔估算，未按技力循环折算触发频率`;
+    } else {
+      const attackPercent = skill.attackPercents[skillIndex];
+      skillAttackBonus = attackPercent;
+      skillParts = [{ multiplier: 100, hits: 1, attackScale: 100, source: "只为我的答案" }];
+      skillHits = 1;
+      skillAssumption = `S2「只为我的答案」：攻击力 +${attackPercent}%，天赋效果提升至 ${talentScale} 倍，持续 ${skill.duration} 秒；技能期攻击间隔不变，DPS 按持续输出估算`;
+    }
+
+    const talentPercentNormal = talentBase + (eliteInRange ? talentExtra : 0);
+    const assumptions = [...op.notes, ...opEffects.assumptions, skillAssumption];
+    if (stats.potentialAttack > 0) assumptions.push(`潜能 4：攻击力 +${stats.potentialAttack}`);
+    if (merged.potential >= 5) assumptions.push("潜能 5：天赋「先声夺人」条件加成额外 +2%");
+    if (merged.module === "X" && moduleLevel > 0) {
+      assumptions.push(`模组 X「${module.name}」Lv.${moduleLevel}：攻击 +${moduleAttack}${moduleLevel > 1 ? `，天赋条件加成额外 +${moduleLevel >= 3 ? 10 : 8}%` : ""}`);
+    }
+    if (skill.id === 2) {
+      assumptions.push(`S2 天赋倍率 ×${talentScale}：技能期天赋攻击力加成为 ${talentPercentNormal}% × ${talentScale} = ${Number((talentPercentNormal * talentScale).toFixed(2))}%`);
+    }
+
+    return {
+      operatorId: op.id,
+      name: op.name,
+      skillName: skill.name,
+      skillId: skill.id,
+      skillLevelLabel: SKILL_LEVEL_LABELS[skillIndex],
+      presetStatus: merged.presetStatus,
+      baseAttack: stats.baseAttack,
+      baseAttackBreakdown: stats,
+      equipmentSlots: op.presets[merged.presetStatus]?.equipmentSlots || 2,
+      normalInterval: op.attackInterval,
+      skillInterval: op.attackInterval,
+      skillAttackBonus,
+      skillAttackMultiplier: skillParts[0].multiplier,
+      skillDuration: null,
+      skillAttackCount: null,
+      normalHits: 1,
+      skillHits,
+      normalDamageType: "physical",
+      skillDamageType: "physical",
+      normalMainParts: normalParts,
+      skillMainParts: skillParts,
+      modifiers: { damageMultipliers: traitDamageMultipliers },
+      stateModifiers: { normal: normalModifiers, skill: skillModifiers },
+      extraDamage: opEffects.extraDamage,
+      attackSources: opEffects.attackSources,
+      speedSources: opEffects.speedSources,
+      assumptions,
+      summary: {
+        trait: op.trait,
+        skill: skillSummary(op, skill, merged.skillLevel),
+        talent: `第一天赋「先声夺人」：周围8格内所有干员攻击力 +${talentBase}%（含自身），${eliteInRange ? `攻击范围内存在精英/领袖敌人时额外 +${talentExtra}%` : "攻击范围内无精英/领袖敌人（不享受额外加成）"}${skill.id === 2 ? `；S2 期间天赋效果 ×${talentScale}` : ""}。`,
+        module: module && moduleLevel > 0
+          ? `模组 ${merged.module}「${module.name}」Lv.${moduleLevel}：攻击 +${moduleAttack}；${module.traitText}`
+          : "无模组"
+      }
+    };
+  }
+
   function buildPreset(operatorId, options = {}) {
     const op = OPERATORS[operatorId];
     if (!op) return null;
@@ -572,6 +703,7 @@
     if (operatorId === "acrbot") return buildAcrbotPreset(op, merged, stats, options);
     if (operatorId === "bluep") return buildBluepPreset(op, merged, stats, options);
     if (operatorId === "irene") return buildIrenePreset(op, merged, stats, options);
+    if (operatorId === "olga") return buildOlgaPreset(op, merged, stats, options);
     return buildDegenbrecherPreset(op, merged, stats, options);
   }
 

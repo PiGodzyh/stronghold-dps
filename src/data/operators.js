@@ -295,6 +295,73 @@
         "第二天赋「净化之剑」：攻速 +18，场上有【海怪】敌人时翻倍；模组 Y 另加攻击力（海怪翻倍）。",
         "S3「判决」按单目标全部轰击命中计；集成战略专属模组 ISW-α 不计入卫戍协议。"
       ]
+    },
+    olga: {
+      id: "olga",
+      name: "奥尔佳",
+      english: "Ольга",
+      className: "近卫 · 教官",
+      tier: "Ⅲ阶",
+      position: "地面",
+      bonds: ["ursus", "skillful"],
+      trait: "可以攻击到较远敌人，攻击自身未阻挡的敌人时攻击力提升至 120%（模组 X 130%）",
+      isCooperate: false,
+      isSolo: false,
+      maxPotential: 6,
+      defaultSkill: 2,
+      attackInterval: 1.05,
+      source: "https://prts.wiki/w/奥尔佳",
+      phases: [
+        { maxLevel: 50, min: 281, max: 402 },
+        { maxLevel: 70, min: 402, max: 537 },
+        { maxLevel: 80, min: 537, max: 640 }
+      ],
+      potentialAttack: 26,
+      potentialAttackRank: 4,
+      skills: [
+        {
+          id: 1,
+          name: "交叉施压",
+          type: "攻击回复 · 自动触发",
+          multipliers: [110, 115, 120, 125, 130, 135, 145, 155, 165, 175],
+          hits: 2,
+          spCost: [5, 5, 5, 4, 4, 4, 4, 4, 4, 3],
+          summary: "下次攻击连续攻击两次，每次造成相当于攻击力 145% 的物理伤害（技能 7）。"
+        },
+        {
+          id: 2,
+          name: "只为我的答案",
+          type: "自动回复 · 手动触发",
+          attackPercents: [30, 30, 30, 40, 40, 40, 50, 60, 70, 80],
+          talentScales: [1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0],
+          duration: 15,
+          spCost: [35, 35, 35, 32, 32, 32, 30, 30, 30, 30],
+          initialSp: [0, 0, 0, 10, 10, 10, 15, 15, 15, 20],
+          summary: "攻击力 +50%，攻击范围扩大，天赋「先声夺人」效果提升至 1.7 倍，持续 15 秒（技能 7）。"
+        }
+      ],
+      modules: {
+        X: {
+          name: "来自昨天",
+          type: "INS-X",
+          attack: [20, 28, 32],
+          traitText: "攻击自身未阻挡的敌人时攻击力提升至 130%；天赋【先声夺人】条件加成额外 +8% / +10%（模组 2 / 3 级）"
+        }
+      },
+      presets: {
+        normal: { label: "普通（精二1级 / 技能4 / 无模组）", elite: 2, level: 1, skillLevel: 4, module: "none", moduleLevel: 0, equipmentSlots: 2 },
+        elite: { label: "精锐（精二60级 / 技能7 / 模组X1）", elite: 2, level: 60, skillLevel: 7, module: "X", moduleLevel: 1, equipmentSlots: 2 }
+      },
+      selfOwned: SELF_OWNED,
+      notes: [
+        "卫戍协议Ⅲ阶固定养成：普通为精二1级 / 技能4 / 无模组；精锐为精二60级 / 技能7 / 模组X1；信赖 0%；2 装备位。",
+        "干员自带【乌萨斯】与【灵巧】：两者自动生效；卫戍协议特质为整备能力（获得时获得 1 件 / 精锐 2 件乌萨斯呼吸器），不影响自身伤害。",
+        "卫戍协议潜能以自持有为准；潜能4 攻击力 +26，潜能5 天赋效果增强（条件加成额外 +2%）。",
+        "特性「教官」：攻击自身未阻挡的敌人时攻击力提升至 120%（模组 X「来自昨天」Lv.1 起 130%），按减防前的攻击力倍率计入。",
+        "第一天赋「先声夺人」：周围 8 格内所有干员攻击力 +5%（含自身），自身攻击范围内存在精英/领袖敌人时额外 +5%（模组 X Lv.2 额外 +8%、Lv.3 额外 +10%；潜能 5 额外再 +2%）；属于攻击力百分比加算组。",
+        "S1「交叉施压」为攻击回复·自动触发（技能 7 消耗 4 技力），下次攻击连续攻击两次；技能状态按触发该次攻击（2 段 × 当前技能倍率）估算，未按技力循环折算。",
+        "S2「只为我的答案」：攻击力 +50%（技能 7），攻击范围扩大，天赋效果提升至 1.7 倍，持续 15 秒；停顿/嘲讽不改变自身伤害。"
+      ]
     }
   };
 
@@ -447,6 +514,34 @@
     },
     {
       id: "irene_self_owned", owner: "irene", zone: "baseAttackMul",
+      source: "局外练度", value: "1 + selfOwnedPercent / 100"
+    },
+    // 奥尔佳
+    {
+      id: "olga_is_cooperate", owner: "olga", zone: "damageMultiplier", when: "isCooperate",
+      source: "协防干员", value: "isElite ? 1.4 : 1.2",
+      assumption: "协防干员：造成伤害 ×{isElite ? 1.4 : 1.2}（独立乘区，普通 120% / 精锐 140%）"
+    },
+    { id: "olga_is_solo", owner: "olga", zone: "attackPercent", when: "isSolo", source: "独行", value: "60" },
+    {
+      id: "olga_trait_scale", owner: "olga", zone: "attackScale",
+      source: "特性·教官",
+      value: "targetBlockedBySelf ? 1 : (module === 'X' && moduleLevel > 0 ? 1.3 : 1.2)",
+      assumption: "特性「教官」：攻击自身未阻挡的敌人时攻击力提升至 {targetBlockedBySelf ? 100 : (module === 'X' && moduleLevel > 0 ? 130 : 120)}%（减防前攻击力倍率）"
+    },
+    {
+      id: "olga_talent_attack_normal", owner: "olga", zone: "attackPercent", state: "normal",
+      source: "天赋·先声夺人",
+      value: "talentBase + (eliteInRange ? talentExtra : 0)",
+      assumption: "天赋「先声夺人」：攻击力 +{talentBase + (eliteInRange ? talentExtra : 0)}%（含自身所在格；{eliteInRange ? '攻击范围内有精英/领袖敌人，已计入额外 +' + talentExtra + '%' : '攻击范围内无精英/领袖敌人，仅基础 +' + talentBase + '%'}）"
+    },
+    {
+      id: "olga_talent_attack_skill", owner: "olga", zone: "attackPercent", state: "skill",
+      source: "天赋·先声夺人（S2 天赋倍率）",
+      value: "talentScale * (talentBase + (eliteInRange ? talentExtra : 0))"
+    },
+    {
+      id: "olga_self_owned", owner: "olga", zone: "baseAttackMul",
       source: "局外练度", value: "1 + selfOwnedPercent / 100"
     }
   ];
