@@ -421,14 +421,22 @@
   }
 
   function conditionFieldsHtml() {
+    const expr = root.GarrisonExpr;
     const selected = activeAlliances().map((id) => rules.findAlliance(id)).filter(Boolean);
     if (!selected.length) {
       return `<p class="hint">当前没有生效中的盟约，因此没有需要填写的层数与触发条件。</p>`;
     }
     return selected.map((item) => {
       const conditions = item.conditions || [];
-      const fields = conditions.length
-        ? conditions.map((condition) => {
+      const values = {};
+      for (const condition of conditions) {
+        const key = `${item.id}.${condition.id}`;
+        const value = state.conditions[key] ?? condition.default;
+        values[condition.id] = condition.type === "checkbox" ? Boolean(value) : num(value, 0);
+      }
+      const visible = conditions.filter((condition) => !condition.showWhen || !expr || expr.evaluate(condition.showWhen, values));
+      const fields = visible.length
+        ? visible.map((condition) => {
           const key = `${item.id}.${condition.id}`;
           const value = state.conditions[key] ?? condition.default;
           if (condition.type === "checkbox") {
@@ -527,6 +535,7 @@
     app.innerHTML = `
       <form id="calculator-form" autocomplete="off">
         <div class="layout">
+          <div class="config-grid">
           <div class="column">
             <section class="panel">
               <p class="section-kicker">01 / OPERATOR</p>
@@ -598,6 +607,7 @@
               </div>
               <p id="config-status" class="footer-note">配置只在当前页面内存中，刷新即清空。</p>
             </section>
+          </div>
           </div>
 
           <div class="column column--results">
@@ -1146,10 +1156,14 @@
       update();
       return;
     }
+    if (element.dataset.condition !== undefined) {
+      if (element.type === "checkbox") renderConditionFields();
+      update();
+      return;
+    }
     if (element.dataset.custom !== undefined || element.dataset.target !== undefined ||
         element.dataset.ts !== undefined || element.dataset.adv !== undefined ||
         element.dataset.ultimate !== undefined ||
-        element.dataset.condition !== undefined ||
         element.dataset.teameffect !== undefined ||
         element.dataset.op !== undefined) {
       update();

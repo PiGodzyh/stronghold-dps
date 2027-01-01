@@ -26,6 +26,26 @@ test("arcane scales its extra arts damage by layers", () => {
   assert.equal(effects.extraDamage[0].cadence, "perHit");
 });
 
+test("arcane three-person resistance shred only applies with three and can be maxed directly", () => {
+  const withoutThree = getActiveEffects({
+    alliances: ["arcane"],
+    conditions: { "arcane.layers": 20, "arcane.shredStacks": 10 }
+  });
+  assert.equal(withoutThree.modifiers.resistanceReduction.arts, 0);
+
+  const partial = getActiveEffects({
+    alliances: ["arcane"],
+    conditions: { "arcane.layers": 20, "arcane.three": true, "arcane.shredStacks": 10 }
+  });
+  assert.equal(partial.modifiers.resistanceReduction.arts, 10);
+
+  const maxed = getActiveEffects({
+    alliances: ["arcane"],
+    conditions: { "arcane.layers": 20, "arcane.three": true, "arcane.maxed": true, "arcane.shredStacks": 0 }
+  });
+  assert.equal(maxed.modifiers.resistanceReduction.arts, 31);
+});
+
 test("bone knife has one or two extra hits by tier", () => {
   const basic = getActiveEffects({ equipment: [{ id: "boneKnife", tier: "base" }] });
   const advanced = getActiveEffects({ equipment: [{ id: "boneKnife", tier: "advanced" }] });

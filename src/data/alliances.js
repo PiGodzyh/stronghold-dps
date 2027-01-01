@@ -101,7 +101,8 @@
       conditions: [
         LAYERS,
         { id: "three", label: "3 名不同奥术（法抗降低）", type: "checkbox", default: false },
-        { id: "shredStacks", label: "目标已叠法抗降低层数（每次受伤 -1）", type: "number", min: 0, max: 400, default: 0 }
+        { id: "maxed", label: "直接叠满（目标法抗降低按 -(30+0.05×层数)% 计）", type: "checkbox", default: false, showWhen: "three" },
+        { id: "shredStacks", label: "目标已叠法抗降低层数（每次受伤 -1）", type: "number", min: 0, max: 400, default: 0, showWhen: "three && !maxed" }
       ],
       description: "每个非附加伤害事件额外造成 (20+0.4×层数)% 攻击力法伤；3 奥术：每次受伤法抗 -1（上限 -(30+0.05×层数)）。"
     }
@@ -236,15 +237,15 @@
     },
     {
       id: "arcane_shred", owner: "arcane", zone: "resistanceReduction", when: "three",
-      targets: ["arts"], value: "min(max(0, shredStacks), 30 + 0.05 * layers)"
+      targets: ["arts"], value: "maxed ? 30 + 0.05 * layers : min(max(0, shredStacks), 30 + 0.05 * layers)"
     },
     {
-      id: "arcane_shred_note_on", owner: "arcane", zone: "assumption", when: "three && shredStacks > 0",
-      value: "奥术 3 人：目标已叠 {min(max(0, shredStacks), 30 + 0.05 * layers)} 层法抗降低（满层 {30 + 0.05 * layers}）"
+      id: "arcane_shred_note_on", owner: "arcane", zone: "assumption", when: "three && (maxed || shredStacks > 0)",
+      value: "奥术 3 人：目标法抗降低 {maxed ? 30 + 0.05 * layers : min(max(0, shredStacks), 30 + 0.05 * layers)} 层（满层 {30 + 0.05 * layers}）"
     },
     {
-      id: "arcane_shred_note_off", owner: "arcane", zone: "assumption", when: "three && !(shredStacks > 0)",
-      value: "奥术 3 人：法抗降低未计入（可填已叠层数，满层 {30 + 0.05 * layers}）"
+      id: "arcane_shred_note_off", owner: "arcane", zone: "assumption", when: "three && !maxed && !(shredStacks > 0)",
+      value: "奥术 3 人：法抗降低未计入（可填已叠层数或勾选直接叠满，满层 {30 + 0.05 * layers}）"
     }
   ];
 

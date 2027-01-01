@@ -166,6 +166,15 @@ test("direct damage-over-time flags mark poison ticks and non-addition triggered
   assert.equal(byId.bluep_talent_poison.cadence, "perSecond");
 });
 
+test("arcane resistance shred input is conditional on three-arcane and supports direct max", () => {
+  const arcane = allianceData.alliances.find((item) => item.id === "arcane");
+  const maxed = arcane.conditions.find((item) => item.id === "maxed");
+  const shred = arcane.conditions.find((item) => item.id === "shredStacks");
+  assert.equal(maxed.type, "checkbox");
+  assert.equal(maxed.showWhen, "three");
+  assert.equal(shred.showWhen, "three && !maxed");
+});
+
 test("transfer map covers every transfer-required alliance and references known equipment", () => {
   const equipmentIds = new Set(equipmentData.equipment.map((item) => item.id));
   const allianceIds = new Set(allianceData.alliances.map((item) => item.id));

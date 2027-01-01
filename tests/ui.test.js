@@ -54,3 +54,13 @@ test("operator-specific trait checkboxes and default skills are config-driven", 
   assert.ok(ui.includes("直伤持续伤害"));
   assert.ok(ui.includes('soloShip: "独行"'));
 });
+
+test("config sections sit above a full-width results section and conditions support showWhen", () => {
+  assert.ok(ui.includes('<div class="config-grid">'));
+  assert.ok(ui.includes('<div class="column column--results">'));
+  assert.ok(ui.includes("condition.showWhen"));
+  assert.ok(ui.includes("renderConditionFields();"));
+  const css = fs.readFileSync(path.join(__dirname, "..", "src", "styles.css"), "utf8");
+  assert.ok(css.includes(".config-grid"));
+  assert.ok(/.layout\s*\{[^}]*display:\s*grid/s.test(css));
+});
