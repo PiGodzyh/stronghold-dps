@@ -62,6 +62,8 @@
     selfOwned: "none",
     targetBlocked: true,
     targetTrembling: true,
+    targetAerial: false,
+    seaMonster: false,
     custom: {
       name: "",
       baseAttack: 100,
@@ -184,7 +186,10 @@
       level: presetState.level,
       selfOwned: state.selfOwned,
       targetBlocked: state.targetBlocked,
-      targetTrembling: state.targetTrembling
+      targetTrembling: state.targetTrembling,
+      targetAerial: state.targetAerial,
+      seaMonster: state.seaMonster,
+      iberiaLayers: Number(state.conditions && state.conditions["iberia.layers"]) || 0
     };
   }
 
@@ -317,7 +322,8 @@
     const potentialField = maxPotential > 1
       ? selectHtml("潜能", 'data-op="potential"', potentialOptions, state.potential)
       : `<div class="field"><label>潜能</label><input type="text" value="无法提升" disabled></div>`;
-    const traitChecks = op.id === "degenbrecher" ? `
+    let traitChecks = "";
+    if (op.id === "degenbrecher") traitChecks = `
       <div class="check-grid" style="margin-top: 10px">
         <label class="check-row">
           <input type="checkbox" data-op="targetBlocked"${state.targetBlocked ? " checked" : ""}>
@@ -327,7 +333,18 @@
           <input type="checkbox" data-op="targetTrembling"${state.targetTrembling ? " checked" : ""}>
           <span class="check-copy"><strong>目标已处于战栗</strong><small>锏的第二天赋：攻击战栗目标无视防御；S2/S3 100% 触发</small></span>
         </label>
-      </div>` : "";
+      </div>`;
+    else if (op.id === "irene") traitChecks = `
+      <div class="check-grid" style="margin-top: 10px">
+        <label class="check-row">
+          <input type="checkbox" data-op="targetAerial"${state.targetAerial ? " checked" : ""}>
+          <span class="check-copy"><strong>目标为空中单位</strong><small>第一天赋「审判之火」：对空中单位 100% 触发无视防御；地面目标 50% 概率按期望 ×0.5 计</small></span>
+        </label>
+        <label class="check-row">
+          <input type="checkbox" data-op="seaMonster"${state.seaMonster ? " checked" : ""}>
+          <span class="check-copy"><strong>场上有【海怪】敌人</strong><small>第二天赋「净化之剑」攻速加成翻倍；模组 Y 额外攻击力同样翻倍</small></span>
+        </label>
+      </div>`;
 
     return `
       <div class="field-grid">
@@ -600,7 +617,8 @@
     const preset = op.presets[status] || op.presets.elite;
     state.module = preset.module;
     if (!op.skills.some((item) => item.id === Number(state.skill))) {
-      const fallback = op.skills[op.skills.length - 1] || op.skills[0];
+      const fallback = op.skills.find((item) => item.id === Number(op.defaultSkill)) ||
+        op.skills[op.skills.length - 1] || op.skills[0];
       state.skill = fallback ? fallback.id : 1;
     }
     const maxPotential = op.maxPotential || 6;
@@ -788,6 +806,7 @@
     if (isPreset) {
       const preset = operators.buildPreset(state.operatorId, presetBuildOptions());
       const presetBaseMultipliers = (preset.modifiers?.damageMultipliers || []).map((item) => ({ ...item }));
+      const presetExtraDamage = (preset.extraDamage || []).map((item) => ({ ...item }));
       const mergedModifiers = presetBaseMultipliers.length
         ? { ...modifiers, damageMultipliers: [...modifiers.damageMultipliers, ...presetBaseMultipliers] }
         : modifiers;
@@ -796,13 +815,13 @@
         target,
         modifiers: mergedModifiers,
         stateModifiers: mergeStateModifiers(effects.stateModifiers, preset.stateModifiers),
-        extraDamage: effects.extraDamage,
+        extraDamage: [...presetExtraDamage, ...effects.extraDamage],
         assumptions: [...preset.assumptions, ...assumptions],
         omittedEffects,
         meta: {
-          attackSources: effects.attackSources,
+          attackSources: [...effects.attackSources, ...(preset.attackSources || [])],
           additionalSources: effects.additionalSources,
-          speedSources: effects.speedSources,
+          speedSources: [...effects.speedSources, ...(preset.speedSources || [])],
           damageMultiplierSources: [...effects.damageMultiplierSources, ...presetBaseMultipliers],
           resistanceReduction: effects.modifiers.resistanceReduction
         }
@@ -843,7 +862,7 @@
   }
 
   function bondLabel(id) {
-    return (rules.findAlliance(id) || {}).name || ({ emptyShip: "协防干员" })[id] || id;
+    return (rules.findAlliance(id) || {}).name || ({ emptyShip: "协防干员", soloShip: "独行" })[id] || id;
   }
 
   function renderOperatorSummary() {
@@ -905,14 +924,18 @@
 
   function renderExtras(extras) {
     if (!extras.parts.length) return `<p class="muted">当前没有额外/周期伤害。</p>`;
+    const triggerNote = extras.directTriggerDps > 0
+      ? `<p class="footer-note">直伤持续伤害跳数触发的附加伤害：${format(extras.directTriggerDps)}/秒（计入 DPS，不计入单次 DPH）。</p>`
+      : "";
     return `
       <div class="table-wrap">
         <table>
-          <thead><tr><th>额外伤害来源</th><th>类型</th><th>触发</th><th>单次期望</th><th>次数</th><th>期望合计</th><th>备注</th></tr></thead>
+          <thead><tr><th>来源</th><th>类别</th><th>类型</th><th>触发</th><th>单次期望</th><th>次数</th><th>期望合计</th><th>备注</th></tr></thead>
           <tbody>
             ${extras.parts.map((part) => `
               <tr>
                 <td>${esc(part.source)}</td>
+                <td>${part.direct ? "直伤持续伤害（非附加）" : "附加伤害"}</td>
                 <td>${esc(DAMAGE_TYPE_LABELS[part.damageType] || part.damageType)}</td>
                 <td>${esc(CADENCE_LABELS[part.cadence] || part.cadence)}${part.probability !== 1 ? `（${formatPct(part.probability * 100)}%）` : ""}</td>
                 <td>${format(part.expected)}</td>
@@ -922,7 +945,7 @@
               </tr>`).join("")}
           </tbody>
         </table>
-      </div>`;
+      </div>${triggerNote}`;
   }
 
   function renderStateBlock(title, stateKey, stateResult, config) {
@@ -939,7 +962,7 @@
           <div class="metric"><span class="label">额外伤害 DPH</span><strong>${format(stateResult.extras.dph)}</strong></div>
           <div class="metric metric--warn"><span class="label">${dpsLabel}</span><strong>${format(stateResult.dps)}</strong></div>
         </div>
-        <p class="footer-note">最终攻击力 ${format(stateResult.attackPower)} · 主伤害命中 ${format(stateResult.main.hits)} 次 · 每击 ${format(stateResult.main.perHit)} · 持续伤害 ${format(stateResult.dotDps)}/秒${stateResult.interval ? ` · 间隔 ${format(stateResult.interval)} 秒` : ""}</p>
+        <p class="footer-note">最终攻击力 ${format(stateResult.attackPower)} · 主伤害命中 ${format(stateResult.main.hits)} 次 · 每击 ${format(stateResult.main.perHit)} · 持续伤害 ${format(stateResult.dotDps)}/秒${stateResult.extras.directTriggerDps > 0 ? ` · 直伤跳数触发附加伤害 ${format(stateResult.extras.directTriggerDps)}/秒` : ""}${stateResult.interval ? ` · 间隔 ${format(stateResult.interval)} 秒` : ""}</p>
         ${renderMainParts(stateResult.main, config)}
         <div class="table-wrap" style="margin-top: 10px">
           <h4>额外 / 周期伤害</h4>

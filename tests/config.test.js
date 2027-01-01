@@ -71,7 +71,23 @@ test("zone assignments match the agreed multiplier allocation", () => {
     degen_self_owned: "baseAttackMul",
     acrbot_is_cooperate: "damageMultiplier",
     acrbot_garrison: "baseAttackMul",
-    acrbot_self_owned: "baseAttackMul"
+    acrbot_self_owned: "baseAttackMul",
+    bluep_is_cooperate: "damageMultiplier",
+    bluep_is_solo: "attackPercent",
+    bluep_trait_iberia: "attackPercent",
+    bluep_talent_poison: "extraDamage",
+    bluep_module_y_speed: "attackSpeed",
+    bluep_self_owned: "baseAttackMul",
+    irene_is_cooperate: "damageMultiplier",
+    irene_is_solo: "attackPercent",
+    irene_trait_iberia: "attackPercent",
+    irene_talent1_pen: "percentPenetration",
+    irene_talent2_speed: "attackSpeed",
+    irene_module_x_skill_mult: "skillDamageMultiplier",
+    irene_module_x_speed: "attackSpeed",
+    irene_module_y_pen: "fixedPenetration",
+    irene_module_y_attack: "attackPercent",
+    irene_self_owned: "baseAttackMul"
   };
   for (const [id, zone] of Object.entries(expected)) {
     assert.equal(byId[id]?.zone, zone, `zone of ${id}`);
@@ -117,6 +133,37 @@ test("alliances declare acquire type and operators declare bonds, cooperation fl
   assert.equal(acrbot.presets.normal.equipmentSlots, 4);
   assert.equal(acrbot.presets.elite.equipmentSlots, 6);
   assert.equal(acrbot.presets.elite.moduleLevel, 1);
+
+  const bluep = operatorData.operators.bluep;
+  assert.equal(bluep.position, "高台");
+  assert.deepEqual(bluep.bonds, ["iberia"]);
+  assert.equal(bluep.isCooperate, false);
+  assert.equal(bluep.isSolo, false);
+  assert.equal(bluep.defaultSkill, 1);
+  assert.equal(bluep.presets.normal.skillLevel, 4);
+  assert.equal(bluep.presets.elite.level, 55);
+  assert.equal(bluep.presets.elite.module, "Y");
+
+  const irene = operatorData.operators.irene;
+  assert.equal(irene.position, "地面");
+  assert.deepEqual(irene.bonds, ["iberia", "soloShip"]);
+  assert.equal(irene.isCooperate, false);
+  assert.equal(irene.isSolo, true);
+  assert.equal(irene.defaultSkill, 3);
+  assert.equal(irene.presets.normal.level, 1);
+  assert.equal(irene.presets.elite.level, 60);
+  assert.equal(irene.presets.elite.module, "Y");
+});
+
+test("direct damage-over-time flags mark poison ticks and non-addition triggered extras", () => {
+  const byId = Object.fromEntries(allRows.map((row) => [row.id, row]));
+  for (const id of ["arcane_extra", "boneKnife_extra", "pegasusGlory_extra", "iberia_six_bounce"]) {
+    assert.equal(byId[id].includeDirect, true, id);
+  }
+  assert.equal(byId.siracusa_six_true.includeDirect, undefined);
+  assert.equal(byId.kazimierz_six_true.includeDirect, undefined);
+  assert.equal(byId.bluep_talent_poison.direct, true);
+  assert.equal(byId.bluep_talent_poison.cadence, "perSecond");
 });
 
 test("transfer map covers every transfer-required alliance and references known equipment", () => {

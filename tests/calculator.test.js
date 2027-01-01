@@ -358,3 +358,145 @@ test("acrbot preset uses 作战能力 base attack multiplier and preset-specific
   assert.ok(Math.abs(result.skill.dps - result.skill.dph / 1) < 1e-9);
   assert.ok(Math.abs(result.skill.dph - result.normal.dph * 2.9) < 1e-6);
 });
+
+test("bluep preset uses 卫戍协议 fixed progression, module speed and direct poison damage", () => {
+  const normal = operators.buildPreset("bluep", { presetStatus: "normal" });
+  assert.equal(normal.baseAttack, 418);
+  assert.equal(normal.equipmentSlots, 2);
+  assert.equal(normal.skillId, 1);
+  assert.equal(normal.extraDamage[0].flatValue, 30);
+  assert.equal(normal.extraDamage[0].direct, true);
+  assert.equal(normal.stateModifiers.normal.attackPercent, 0);
+
+  const elite = operators.buildPreset("bluep", { presetStatus: "elite", skill: 1, potential: 1 });
+  assert.equal(elite.baseAttack, 504 + 20);
+  assert.equal(elite.equipmentSlots, 2);
+  assert.equal(elite.extraDamage[0].flatValue, 75);
+  assert.equal(elite.stateModifiers.normal.attackSpeed, 2 + 8);
+
+  const boosted = operators.buildPreset("bluep", {
+    presetStatus: "elite", skill: 1, potential: 5, iberiaLayers: 20
+  });
+  assert.equal(boosted.baseAttack, 504 + 24 + 20);
+  assert.equal(boosted.extraDamage[0].flatValue, 85);
+  assert.equal(boosted.stateModifiers.normal.attackPercent, 20);
+
+  const normalBoosted = operators.buildPreset("bluep", {
+    presetStatus: "normal", skill: 1, potential: 5, iberiaLayers: 21
+  });
+  assert.equal(normalBoosted.extraDamage[0].flatValue, 40);
+  assert.equal(normalBoosted.stateModifiers.normal.attackPercent, 10);
+
+  const mod3 = operators.buildPreset("bluep", {
+    presetStatus: "elite", skill: 1, potential: 5, module: "Y", moduleLevel: 3
+  });
+  assert.equal(mod3.baseAttack, 504 + 24 + 30);
+  assert.equal(mod3.extraDamage[0].flatValue, 105);
+  assert.equal(mod3.stateModifiers.normal.attackSpeed, 4 + 8);
+});
+
+test("bluep S2 adds attack percent and main-target shots only at mastery", () => {
+  const s2l7 = operators.buildPreset("bluep", { presetStatus: "elite", skill: 2, skillLevel: 7 });
+  assert.equal(s2l7.skillAttackBonus, 30);
+  assert.equal(s2l7.skillHits, 1);
+  assert.equal(s2l7.skillMainParts[0].hits, 1);
+
+  const s2m3 = operators.buildPreset("bluep", { presetStatus: "elite", skill: 2, skillLevel: 10 });
+  assert.equal(s2m3.skillAttackBonus, 50);
+  assert.equal(s2m3.skillHits, 2);
+  assert.equal(s2m3.skillMainParts[0].hits, 2);
+});
+
+test("bluep end-to-end counts poison as direct damage-over-time in DPS", () => {
+  const preset = operators.buildPreset("bluep", {
+    presetStatus: "elite", skill: 2, skillLevel: 7, potential: 1
+  });
+  const result = calculate({
+    ...preset,
+    target: { defense: 0, artsResistance: 20, elementalResistance: 0 }
+  });
+  assert.equal(result.valid, true);
+  assert.ok(Math.abs(result.normal.attackPower - 524) < 1e-9);
+  assert.ok(Math.abs(result.normal.interval - 1 / 1.1) < 1e-9);
+  assert.ok(Math.abs(result.normal.dotDps - 60) < 1e-9);
+  assert.ok(Math.abs(result.normal.dps - (524 / (1 / 1.1) + 60)) < 1e-9);
+  assert.ok(Math.abs(result.skill.attackPower - 524 * 1.3) < 1e-9);
+  assert.ok(Math.abs(result.skill.dps - (524 * 1.3 / (1 / 1.1) + 60)) < 1e-9);
+});
+
+test("irene preset uses 独行 attack, swordmaster double hit and 判决 multi-hit", () => {
+  const normal = operators.buildPreset("irene", { presetStatus: "normal" });
+  assert.equal(normal.baseAttack, 484);
+  assert.equal(normal.equipmentSlots, 2);
+  assert.equal(normal.skillId, 3);
+  assert.equal(normal.normalHits, 2);
+  assert.equal(normal.stateModifiers.normal.attackPercent, 60);
+  assert.equal(normal.stateModifiers.normal.attackSpeed, 18);
+  assert.ok(Math.abs(normal.stateModifiers.normal.percentPenetration.physical - 25) < 1e-9);
+  assert.equal(normal.skillMainParts[0].multiplier, 250);
+  assert.equal(normal.skillMainParts[1].hits, 10);
+  assert.equal(normal.skillMainParts[1].multiplier, 200);
+  assert.equal(normal.skillDuration, 3.5);
+
+  const elite = operators.buildPreset("irene", { presetStatus: "elite", potential: 1 });
+  assert.equal(elite.baseAttack, 575 + 50);
+  assert.equal(elite.stateModifiers.normal.fixedPenetration.physical, 70);
+  assert.ok(Math.abs(elite.stateModifiers.normal.percentPenetration.physical - 25) < 1e-9);
+  assert.equal(elite.skillMainParts[1].multiplier, 230);
+
+  const aerial = operators.buildPreset("irene", { presetStatus: "elite", targetAerial: true });
+  assert.equal(aerial.stateModifiers.normal.percentPenetration.physical, 50);
+
+  const sea = operators.buildPreset("irene", {
+    presetStatus: "elite", potential: 5, seaMonster: true, module: "Y", moduleLevel: 3, iberiaLayers: 20
+  });
+  assert.equal(sea.baseAttack, 575 + 23 + 65);
+  assert.equal(sea.stateModifiers.normal.attackSpeed, 42);
+  assert.equal(sea.stateModifiers.normal.attackPercent, 60 + 20 + 10);
+
+  const x3 = operators.buildPreset("irene", { presetStatus: "elite", module: "X", moduleLevel: 3, potential: 1 });
+  assert.equal(x3.baseAttack, 575 + 80);
+  assert.equal(x3.stateModifiers.normal.attackSpeed, 18 + 7);
+  assert.equal(x3.stateModifiers.normal.percentPenetration.physical, 27.5);
+  assert.equal(x3.stateModifiers.skill.damageMultipliers.find((item) => item.source.includes("技能伤害")).value, 1.1);
+});
+
+test("irene end-to-end hand calculation against 1000 defense", () => {
+  const preset = operators.buildPreset("irene", { presetStatus: "elite", potential: 1 });
+  const result = calculate({
+    ...preset,
+    target: { defense: 1000, artsResistance: 0, elementalResistance: 0 }
+  });
+  assert.equal(result.valid, true);
+  assert.ok(Math.abs(result.normal.attackPower - 1000) < 1e-9);
+  assert.ok(Math.abs(result.normal.dph - 605) < 1e-9);
+  assert.ok(Math.abs(result.normal.interval - 1.3 / 1.18) < 1e-9);
+  assert.ok(Math.abs(result.normal.dps - 605 / (1.3 / 1.18)) < 1e-9);
+  assert.ok(Math.abs(result.skill.dph - 17827.5) < 1e-9);
+  assert.ok(Math.abs(result.skill.dps - 17827.5 / 3.5) < 1e-9);
+});
+
+test("direct damage-over-time ticks count as non-addition events for extra damage triggers", () => {
+  const result = calculate(baseConfig({
+    baseAttack: 1000,
+    extraDamage: [
+      { source: "神经毒素", damageType: "arts", base: "flat", flatValue: 100, cadence: "perSecond", direct: true },
+      { source: "奥术", damageType: "arts", multiplier: 30, cadence: "perHit", includeDirect: true },
+      { source: "叙拉古 6 人真伤", damageType: "true", multiplier: 10, cadence: "perHit" }
+    ]
+  }));
+  assert.equal(result.valid, true);
+  assert.ok(Math.abs(result.normal.extras.directTriggerDps - 300) < 1e-9);
+  assert.ok(Math.abs(result.normal.dph - 1400) < 1e-9);
+  assert.ok(Math.abs(result.normal.dps - 1800) < 1e-9);
+});
+
+test("flat extra damage without an explicit multiplier uses the flat value as 100%", () => {
+  const result = calculate(baseConfig({
+    extraDamage: [{
+      source: "流沙", damageType: "arts", base: "flat", flatValue: 1050,
+      cadence: "perSecond", useDamageMultipliers: false
+    }]
+  }));
+  assert.ok(Math.abs(result.normal.dotDps - 1050) < 1e-9);
+});

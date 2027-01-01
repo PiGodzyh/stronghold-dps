@@ -10,7 +10,7 @@ const operatorData = require("../src/data/operators.js");
 const COLUMNS = [
   "id", "kind", "owner", "ownerName", "zone", "zoneLabel", "state", "when", "value", "targets",
   "damageType", "base", "flatValue", "multiplier", "cadence", "probability", "hits",
-  "skillOnly", "useDamageMultipliers", "source", "assumption", "note", "reason"
+  "skillOnly", "useDamageMultipliers", "direct", "includeDirect", "source", "assumption", "note", "reason"
 ];
 
 const ownerMeta = new Map();

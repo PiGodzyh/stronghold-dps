@@ -46,3 +46,11 @@ test("equipment section exposes a search box that filters every equipment slot",
   assert.ok(ui.includes("equipmentMatches"));
   assert.ok(ui.includes("equipmentSearchStatusText"));
 });
+
+test("operator-specific trait checkboxes and default skills are config-driven", () => {
+  assert.ok(ui.includes('data-op="targetAerial"'));
+  assert.ok(ui.includes('data-op="seaMonster"'));
+  assert.ok(ui.includes("op.defaultSkill"));
+  assert.ok(ui.includes("直伤持续伤害"));
+  assert.ok(ui.includes('soloShip: "独行"'));
+});

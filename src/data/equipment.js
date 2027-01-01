@@ -122,7 +122,8 @@
     },
     {
       id: "boneKnife_extra", owner: "boneKnife", zone: "extraDamage", source: "伊比利亚骨刺刀", damageType: "arts",
-      multiplier: "25", hits: "advanced ? 2 : 1", cadence: "perHit", note: "仅由非附加伤害触发，不吃技能倍率"
+      multiplier: "25", hits: "advanced ? 2 : 1", cadence: "perHit", includeDirect: true,
+      note: "仅由非附加伤害触发（含直伤持续伤害跳数），不吃技能倍率"
     },
     {
       id: "kazimierzFlag_mult", owner: "kazimierzFlag", zone: "damageMultiplier", source: "卡西米尔竞技旗", value: "advanced ? 1.6 : 1.35",
@@ -186,7 +187,7 @@
     { id: "pegasusGlory_attack", owner: "pegasusGlory", zone: "attackPercent", source: "天马之耀", value: "50" },
     {
       id: "pegasusGlory_extra", owner: "pegasusGlory", zone: "extraDamage", source: "天马之耀·额外真伤", damageType: "true",
-      multiplier: "30", cadence: "perHit", note: "仅由非附加伤害触发"
+      multiplier: "30", cadence: "perHit", includeDirect: true, note: "仅由非附加伤害触发（含直伤持续伤害跳数）"
     }
   ];
 

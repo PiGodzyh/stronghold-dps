@@ -231,7 +231,11 @@
     const baseValue = part.base === "flat"
       ? toNumber(part.flatValue, 0)
       : context.attackPower;
-    const raw = baseValue * toNumber(part.multiplier, 0) / 100;
+    const explicitMultiplier = part.multiplier === undefined || part.multiplier === null || part.multiplier === "";
+    const multiplier = explicitMultiplier
+      ? (part.base === "flat" ? 100 : 0)
+      : toNumber(part.multiplier, 0);
+    const raw = baseValue * multiplier / 100;
     const mitigated = mitigateWith(raw, part.damageType, context.config.target || {}, context.modifiers);
     const useDamageMultipliers = part.useDamageMultipliers !== false;
     const multiplierProduct = useDamageMultipliers ? product(context.modifiers.damageMultipliers) : 1;
@@ -245,11 +249,16 @@
       count = context.totalMainHits * hits * stacks;
     }
     const expected = value * probability;
+    const directDotRate = toNumber(context.directDotRate, 0);
+    // 直伤持续伤害（如蓝毒神经毒素）不是附加伤害：它的每一跳都算一次非附加伤害事件。
+    const directTriggerDps = cadence === "perHit" && part.includeDirect && directDotRate > 0
+      ? expected * hits * stacks * directDotRate
+      : 0;
     return {
       source: part.source || "额外伤害",
       damageType: part.damageType,
       base: part.base || "attack",
-      multiplier: toNumber(part.multiplier, 0),
+      multiplier,
       raw,
       value,
       probability,
@@ -260,6 +269,9 @@
       count,
       guaranteed: value * count,
       total: expected * count,
+      direct: Boolean(part.direct),
+      includeDirect: Boolean(part.includeDirect),
+      directTriggerDps,
       useDamageMultipliers,
       note: part.note || ""
     };
@@ -295,10 +307,21 @@
       damageType
     }));
     const mainDph = mainDetails.reduce((total, part) => total + part.total, 0);
+    const baseInterval = isSkill ? config.skillInterval : config.normalInterval;
+    const interval = resolveInterval(baseInterval, state, modifiers);
+    const directDotRate = (config.extraDamage || []).reduce((rate, part) => {
+      if (part.enabled === false || !part.direct) return rate;
+      if (part.skillOnly && !isSkill) return rate;
+      if (part.normalOnly && isSkill) return rate;
+      const cadence = part.cadence || part.triggerUnit || "perHit";
+      if (cadence !== "perSecond") return rate;
+      return rate + toNumber(part.hits ?? 1, 1) * toNumber(part.stacks ?? 1, 1) * toNumber(part.probability ?? 1, 1);
+    }, 0);
 
     const extraParts = [];
     let extraDph = 0;
     let dotDps = 0;
+    let directTriggerDps = 0;
     for (const part of config.extraDamage || []) {
       if (part.enabled === false) {
         continue;
@@ -314,19 +337,19 @@
         state,
         attackPower: attack.value,
         modifiers,
-        totalMainHits
+        totalMainHits,
+        directDotRate
       });
       if (resolved.cadence === "perSecond") {
         dotDps += resolved.total;
       } else {
         extraDph += resolved.total;
       }
+      directTriggerDps += resolved.directTriggerDps;
       extraParts.push(resolved);
     }
 
     const dph = mainDph + extraDph;
-    const baseInterval = isSkill ? config.skillInterval : config.normalInterval;
-    const interval = resolveInterval(baseInterval, state, modifiers);
     let hitDps = null;
     if (isSkill && config.skillDuration !== null && config.skillDuration !== undefined && config.skillDuration !== "") {
       const count = Math.max(1, toNumber(config.skillAttackCount, 1));
@@ -334,7 +357,7 @@
     } else if (interval) {
       hitDps = dph / interval;
     }
-    const dps = hitDps === null ? null : hitDps + dotDps;
+    const dps = hitDps === null ? null : hitDps + dotDps + directTriggerDps;
 
     return {
       attackPower: attack.value,
@@ -349,6 +372,7 @@
       extras: {
         dph: extraDph,
         dotDps,
+        directTriggerDps,
         parts: extraParts
       },
       dph,

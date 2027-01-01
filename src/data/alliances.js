@@ -203,7 +203,8 @@
     {
       id: "iberia_six_bounce", owner: "iberia", zone: "extraDamage", when: "six",
       source: "伊比利亚 6 人·弹射期望", damageType: "arts", multiplier: "300", probability: "0.2", cadence: "perHit",
-      note: "20% 概率弹射到额外目标，按 1 个额外目标的期望计"
+      includeDirect: true,
+      note: "20% 概率弹射到额外目标，按 1 个额外目标的期望计；直伤持续伤害跳数同样触发"
     },
     // 莱塔尼亚
     { id: "lethania_attack", owner: "lethania", zone: "attackPercent", source: "莱塔尼亚", value: "30 + layers" },
@@ -230,7 +231,8 @@
     {
       id: "arcane_extra", owner: "arcane", zone: "extraDamage",
       source: "奥术·额外法伤", damageType: "arts", multiplier: "20 + 0.4 * layers", cadence: "perHit",
-      note: "每个非附加伤害事件触发，不吃技能倍率"
+      includeDirect: true,
+      note: "每个非附加伤害事件触发（含直伤持续伤害跳数），不吃技能倍率"
     },
     {
       id: "arcane_shred", owner: "arcane", zone: "resistanceReduction", when: "three",

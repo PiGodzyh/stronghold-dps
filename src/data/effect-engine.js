@@ -9,7 +9,7 @@
   const EXTRA_NUMERIC_FIELDS = ["flatValue", "multiplier", "probability", "hits", "stacks"];
   const EXTRA_FIELDS = [
     "source", "damageType", "base", "flatValue", "multiplier", "probability", "hits", "stacks",
-    "cadence", "skillOnly", "normalOnly", "useDamageMultipliers", "note"
+    "cadence", "skillOnly", "normalOnly", "useDamageMultipliers", "direct", "includeDirect", "note"
   ];
 
   function emptyEffects() {
